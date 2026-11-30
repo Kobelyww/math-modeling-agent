@@ -5,15 +5,8 @@ python-dotenv
 scikit-learn
 pypdf
 jieba
-streamlit
-fastapi
-uvicorn
-jinja2
-redis[hiredis]
 pytest
 PyMuPDF
 numpy
 pandas
 dashscope
-deepagents>=0.5.0
-langgraph-checkpoint-sqlite>=3.1,<4

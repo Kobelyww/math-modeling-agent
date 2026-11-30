@@ -1,18 +1,20 @@
-"""数模多智能体协作系统 - agent_app
+"""数模多智能体协作系统 - agent_app（精简核心）
 
-提供可扩展的多 Agent 协作框架，用于数学建模竞赛问题的分析求解。
+一条精简主链：读题 → 建模 → 跑实验 → 写论文。
+基于 Plan-and-Execute 的多 Agent 协作框架，用于数学建模竞赛问题的分析求解，
+作为通往 AI4Science 全流程科研自动化的封闭试验场。
 
 核心模块：
-- config: 配置管理，支持 .env 与按 Agent 的个性化设置
+- config: 配置管理（.env + 按 Agent 个性化）
 - llm: LLM 工厂
 - base: Agent 基类（invoke / stream / 自动重试）
-- agents: 五大专业 Agent（建模/编程/写作/评审/总控）
-- orchestrator: 编排器，支持 3 种协作策略
-- memory: 共享上下文总线
+- agents: 专业 Agent（数据/建模/编程/调试/写作/评审/总控/规划）
+- orchestrator: 编排器（plan / explore / sequential / review / parallel / agent_loop）
+- memory: 共享上下文 + 长短时记忆
 - rag: 论文知识库检索增强
-- tools: 通用工具（计算器、笔记）
+- skills: 渐进式技能注入
+- tools: 工具（代码执行 / LaTeX / 文献 / 探索 / 子智能体）
 - cli: 命令行交互入口
-- gui: Streamlit 图形界面入口
 """
 
 import logging
@@ -24,27 +26,11 @@ logging.basicConfig(
 )
 
 from .config import Settings, load_settings
-from .deepagent.runner import CompetitionPaperRunner
-from .domain.models import RunResult, RunSpec
+from .orchestrator import Orchestrator, WorkflowResult
 
 __all__ = [
     "Settings",
     "load_settings",
-    "CompetitionPaperRunner",
-    "RunSpec",
-    "RunResult",
     "Orchestrator",
     "WorkflowResult",
 ]
-
-
-def __getattr__(name: str):
-    if name in {"Orchestrator", "WorkflowResult"}:
-        from .orchestrator import Orchestrator, WorkflowResult
-
-        legacy_exports = {
-            "Orchestrator": Orchestrator,
-            "WorkflowResult": WorkflowResult,
-        }
-        return legacy_exports[name]
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

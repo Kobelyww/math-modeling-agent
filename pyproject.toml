@@ -1,13 +1,12 @@
 [project]
-name = "llm-study-agent-app"
-version = "0.1.0"
-description = "Math modeling multi-agent study project."
+name = "math-modeling-agent"
+version = "0.2.0"
+description = "Lean multi-agent math-modeling paper factory (closed testbed toward AI4Science)."
 requires-python = ">=3.11"
 dependencies = [
     "langchain",
     "langchain-core",
     "langchain-deepseek",
-    "deepagents>=0.5.0",
     "python-dotenv",
     "scikit-learn",
     "pypdf",
@@ -19,12 +18,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-web = [
-    "fastapi",
-    "uvicorn",
-    "jinja2",
-    "streamlit",
-]
 memory = [
     "redis[hiredis]",
 ]
@@ -33,9 +26,4 @@ test = [
 ]
 dev = [
     "pytest",
-    "fastapi",
-    "uvicorn",
-    "jinja2",
-    "streamlit",
-    "redis[hiredis]",
 ]

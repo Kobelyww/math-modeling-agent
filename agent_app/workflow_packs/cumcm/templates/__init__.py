@@ -1,1 +1,0 @@
-"""CUMCM specialized templates."""
