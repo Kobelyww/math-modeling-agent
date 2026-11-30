@@ -97,6 +97,7 @@ ORCHESTRATOR_HELP = f"""
   /mode <模式名>  - 切换工作流模式（默认 agent_loop）
   /attach <路径>  - 添加竞赛论文输入附件
   /plan <问题>    - 仅生成求解计划，不执行
+  /hypotheses <领域> - 生成新颖可检验的研究假设（开放科研）
   /solve <问题>   - 启动多智能体协作分析
   /stream         - 流式输出模式（实时 token 级输出）
   /chat           - 切换到单智能体对话模式
@@ -351,6 +352,14 @@ class CLI:
                     continue
                 hits = self.memory_manager.recall(query, top_k=5)
                 print(f"\n长期记忆召回「{query}」：\n{hits if hits else '（无相关知识）'}")
+                continue
+            if raw.lower().startswith("/hypotheses"):
+                question = raw.split(maxsplit=1)[1].strip() if len(raw) > 11 else ""
+                if not question:
+                    print("请提供领域/问题，例如：/hypotheses 说话人识别的持续学习")
+                    continue
+                print(f"\n生成研究假设：{question}\n")
+                print(self.orchestrator.generate_hypotheses(question))
                 continue
             if raw.lower() == "/runs":
                 from .ledger import read_runs

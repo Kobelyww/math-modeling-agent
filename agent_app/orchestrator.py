@@ -813,6 +813,28 @@ Loop trace:
                     usage.get("completion_tokens", 0),
                 )
 
+    def generate_hypotheses(
+        self,
+        question: str,
+        n: int = 3,
+        memory: SharedMemory | None = None,
+    ) -> str:
+        """开放科研入口（phase C）：针对问题/领域提出新颖、可检验的研究假设。
+
+        每个假设含核心主张、新颖性（与已有工作的区别）、可行性、验证方案。
+        这是从「解封闭题」迈向「做开放科研」的核心能力——不止套用旧方法。
+        """
+        mem = self._get_stm(memory)
+        rag_ctx = self._rag_context(question, top_k=6)
+        prompt = self._build_prompt(
+            question, "", rag_ctx,
+            {"任务": f"提出 {n} 个新颖且可检验的研究假设。每个假设给出：核心主张、"
+                     "新颖性（与现有工作的区别）、可行性、验证方案。"
+                     "避免把旧方法简单套到新数据上。"},
+            agent_role="modeler", inject_skills=True,
+        )
+        return self._safe_invoke(self.modeler, prompt, "hypothesis", mem, [])
+
     def solve_agent_loop(
         self,
         question: str,

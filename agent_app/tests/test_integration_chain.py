@@ -76,6 +76,13 @@ def test_solve_with_review_offline(offline_orchestrator):
     assert not result.has_errors, f"errors: {result.errors}"
 
 
+def test_generate_hypotheses_offline(offline_orchestrator):
+    """开放科研入口（phase C）：假设生成离线跑通。"""
+    out = offline_orchestrator.generate_hypotheses("说话人识别的持续学习", n=3)
+    assert isinstance(out, str)
+    assert out.strip()
+
+
 def test_full_pipeline_offline(offline_orchestrator, tmp_path):
     """完整管线：solve → _save_outputs，验证全部工件落盘（含代码执行/台账）。"""
     from agent_app.ledger import read_runs
