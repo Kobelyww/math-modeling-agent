@@ -68,3 +68,22 @@ def test_plan_only_offline(offline_orchestrator):
     plan = offline_orchestrator.plan_only("测试：交通流优化")
     assert isinstance(plan, str)
     assert plan.strip()
+
+
+def test_full_pipeline_offline(offline_orchestrator):
+    """完整管线：solve → _save_outputs，验证全部工件落盘（含代码执行/台账）。"""
+    from agent_app.config import APP_ROOT
+    from agent_app.ledger import read_runs
+
+    result = offline_orchestrator.solve_with_plan("测试：完整管线产出验证")
+    assert not result.has_errors, f"errors: {result.errors}"
+    log = offline_orchestrator._save_outputs(result)
+
+    out = APP_ROOT / "output"
+    assert (out / "modeling_report.md").exists()
+    assert (out / "solve.py").exists()
+    assert (out / "paper.tex").exists()
+    assert (out / "workflow_result.json").exists()
+    assert "runs.jsonl" in log
+    runs = read_runs(out)
+    assert runs and runs[-1]["question"] == "测试：完整管线产出验证"
