@@ -334,3 +334,51 @@ def fetch_paper_to_kb(pdf_url: str, title: str = "downloaded_paper") -> str:
         f"Saved to: {path}\n\n"
         f"To make it searchable, rebuild the RAG index via the sidebar or call build_index()."
     )
+
+
+@tool
+def literature_review(query: str, max_results: int = 8) -> str:
+    """Search arXiv and Semantic Scholar, then merge, de-duplicate and sort the
+    results into a structured bibliography (newest first) for building a related
+    -work section. Returns title / authors / year / source / abstract snippet /
+    URL per paper. Use when surveying prior work on a topic."""
+    papers: list[dict] = []
+    for fn in (_search_arxiv_raw, _search_s2_raw):
+        try:
+            for p in fn(query, max_results=max_results):
+                if isinstance(p, dict) and "error" not in p and p.get("title"):
+                    papers.append(p)
+        except Exception:
+            continue
+
+    seen: set[str] = set()
+    unique: list[dict] = []
+    for p in papers:
+        key = "".join(ch for ch in p["title"].lower() if ch.isalnum())
+        if key and key not in seen:
+            seen.add(key)
+            unique.append(p)
+
+    def year_key(p: dict) -> int:
+        try:
+            return int(str(p.get("year", ""))[:4])
+        except (ValueError, TypeError):
+            return 0
+
+    unique.sort(key=year_key, reverse=True)
+    if not unique:
+        return f"No papers found for: {query}"
+
+    lines = [f"文献综述（{len(unique)} 篇，按年份降序）："]
+    for i, p in enumerate(unique, 1):
+        authors = ", ".join(p.get("authors", [])[:3])
+        if len(p.get("authors", [])) > 3:
+            authors += " et al."
+        abstract = (p.get("abstract", "") or "")[:200].replace("\n", " ")
+        lines.append(
+            f"\n[{i}] {p['title']} ({p.get('year', 'n.d.')}, {p.get('source', '')})\n"
+            f"    作者: {authors}\n"
+            f"    摘要: {abstract}...\n"
+            f"    链接: {p.get('page_url', '')}"
+        )
+    return "\n".join(lines)[:6000]

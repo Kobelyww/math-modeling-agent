@@ -11,7 +11,7 @@ from pathlib import Path
 from langchain_core.tools import tool
 
 from ..config import APP_ROOT
-from ..literature import fetch_paper_to_kb, search_arxiv, search_crossref, search_semantic_scholar
+from ..literature import fetch_paper_to_kb, literature_review, search_arxiv, search_crossref, search_semantic_scholar
 
 NOTES_DIR = APP_ROOT / "notes"
 OUTPUT_DIR = APP_ROOT / "output"
@@ -548,6 +548,7 @@ TOOLS = [
     search_semantic_scholar,
     search_crossref,
     fetch_paper_to_kb,
+    literature_review,
     nature_viz_template,
     model_reference,
     writing_rules,

@@ -281,7 +281,7 @@ class Orchestrator:
                            nature_viz_template, model_reference, writing_rules,
                            check_paper_structure,
                            search_arxiv, search_semantic_scholar, search_crossref,
-                           fetch_paper_to_kb)
+                           fetch_paper_to_kb, literature_review)
         from .exploration import (read_file, search_files, search_content,
                                   list_directory, web_search, web_fetch,
                                   write_file)
@@ -300,6 +300,7 @@ class Orchestrator:
             "check_paper_structure": check_paper_structure,
             "search_arxiv": search_arxiv, "search_semantic_scholar": search_semantic_scholar,
             "search_crossref": search_crossref, "fetch_paper_to_kb": fetch_paper_to_kb,
+            "literature_review": literature_review,
             "read_file": read_file, "search_files": search_files,
             "search_content": search_content, "list_directory": list_directory,
             "web_search": web_search, "web_fetch": web_fetch,
@@ -311,10 +312,10 @@ class Orchestrator:
 
         # Per-agent tool assignments — every agent gets write_file + save_note + spawn_subagent
         self._agent_tools: dict[str, list] = {
-            "modeler": [write_file, save_note, spawn_subagent, web_search, search_arxiv, model_reference, writing_rules, read_file, search_content],
+            "modeler": [write_file, save_note, spawn_subagent, web_search, search_arxiv, literature_review, model_reference, writing_rules, read_file, search_content],
             "programmer": [write_file, save_note, python_exec, spawn_subagent, read_file, search_files, search_content, read_csv_info, data_quality, pip_install],
             "code_debugger": [write_file, save_note, python_exec, read_file, search_content, spawn_subagent],
-            "writer": [write_file, save_note, latex_template, latex_compile, spawn_subagent, web_search, read_note, writing_rules, check_paper_structure, read_file, list_directory],
+            "writer": [write_file, save_note, latex_template, latex_compile, spawn_subagent, web_search, literature_review, read_note, writing_rules, check_paper_structure, read_file, list_directory],
             "synthesizer": [write_file, save_note, spawn_subagent, web_search, search_files, search_content, read_file, list_directory, web_fetch],
             "reviewer": [write_file, save_note, read_file, search_content, web_search, check_paper_structure],
             "planner": [write_file, save_note, spawn_subagent, web_search, model_reference, writing_rules, search_files, search_content, read_file],
