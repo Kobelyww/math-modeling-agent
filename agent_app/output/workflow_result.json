@@ -1,5 +1,5 @@
 {
-  "question": "测试：Web 流式求解",
+  "question": "测试：计划审批",
   "modeling": {
     "role": "建模智能体",
     "content": "```python\nprint(1)\n```",
@@ -20,10 +20,10 @@
   },
   "synthesis": "```python\nprint(1)\n```",
   "errors": [],
-  "total_prompt_tokens": 40,
+  "total_prompt_tokens": 0,
   "total_completion_tokens": 0,
-  "total_tokens": 40,
-  "estimated_cost_usd": 1.1e-05,
+  "total_tokens": 0,
+  "estimated_cost_usd": 0.0,
   "elapsed_seconds": 0.0,
   "agent_loop_trace": []
 }

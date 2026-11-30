@@ -63,3 +63,14 @@ def test_solve_sse(client):
     assert r.status_code == 200
     assert "data:" in r.text
     assert "done" in r.text
+
+
+def test_plan_then_execute(client):
+    """人在环：先 plan 审阅，再 execute 批准的计划。"""
+    rp = client.post("/api/plan", json={"question": "测试：计划审批"})
+    assert rp.status_code == 200
+    plan = rp.json()["plan"]
+    assert plan.strip()
+    re = client.post("/api/execute", json={"question": "测试：计划审批", "plan": plan})
+    assert re.status_code == 200
+    assert "done" in re.text

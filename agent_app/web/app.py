@@ -27,6 +27,11 @@ class SolveRequest(BaseModel):
     question: str
 
 
+class ExecuteRequest(BaseModel):
+    question: str
+    plan: str
+
+
 @app.get("/")
 def index():
     return FileResponse(STATIC_DIR / "index.html")
@@ -56,6 +61,45 @@ def api_solve(req: SolveRequest):
                 on_writing_token=cb("writing"),
                 on_synthesis_token=cb("synthesis"),
             )
+            orch._save_outputs(result)
+            q.put({"done": True, "errors": result.errors,
+                   "tokens": result.total_tokens,
+                   "cost_usd": round(result.estimated_cost_usd, 6)})
+        except Exception as exc:
+            q.put({"error": str(exc)})
+        finally:
+            q.put(None)
+
+    threading.Thread(target=run, daemon=True).start()
+
+    def gen():
+        while True:
+            item = q.get()
+            if item is None:
+                break
+            yield f"data: {json.dumps(item, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+@app.post("/api/plan")
+def api_plan(req: SolveRequest):
+    """人在环：先生成计划供人审阅，批准后再 /api/execute。"""
+    orch = Orchestrator(load_settings())
+    plan = orch.plan_only(req.question)
+    return {"plan": plan}
+
+
+@app.post("/api/execute")
+def api_execute(req: ExecuteRequest):
+    """人在环：用已批准的计划执行求解，SSE 推送进度与结果。"""
+    orch = Orchestrator(load_settings())
+    q: queue.Queue = queue.Queue()
+
+    def run():
+        try:
+            q.put({"stage": "execute", "token": "开始按批准的计划执行…\n"})
+            result = orch.solve_with_plan(req.question, pre_generated_plan=req.plan)
             orch._save_outputs(result)
             q.put({"done": True, "errors": result.errors,
                    "tokens": result.total_tokens,
