@@ -17,6 +17,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+# TeX Live 常装在 /Library/TeX/texbin 但不在 PATH（macOS）；探测并补上以便编译 LaTeX。
+import os  # noqa: E402
+_texbin = "/Library/TeX/texbin"
+if Path(_texbin, "pdflatex").exists() and _texbin not in os.environ.get("PATH", ""):
+    os.environ["PATH"] = _texbin + os.pathsep + os.environ.get("PATH", "")
+
 from agent_app.config import APP_ROOT, load_settings  # noqa: E402
 from agent_app.orchestrator import Orchestrator  # noqa: E402
 
