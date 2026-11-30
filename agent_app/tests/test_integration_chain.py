@@ -26,13 +26,11 @@ class FakeLLM:
         pass
 
     def invoke(self, messages):
-        prompt = messages[-1].content if messages else ""
-        if "```" in prompt and "编程" in prompt:
-            content = "实现：\n```python\nprint(42)\n```"
-        elif "编程" in prompt or "代码" in prompt:
-            content = "```python\nprint(42)\n```"
-        elif "写作" in prompt or "论文" in prompt or "摘要" in prompt:
+        sys_prompt = getattr(messages[0], "content", "") if messages else ""
+        if "论文写作专家" in sys_prompt:
             content = "\\documentclass{article}\n\\begin{document}\n摘要。\n\\end{document}"
+        elif "工程实现专家" in sys_prompt or "代码审查" in sys_prompt:
+            content = "实现：\n```python\nprint(42)\n```"
         else:
             content = "## 分析\n\n这是离线假响应，用于链路测试。"
         return AIMessage(
@@ -70,16 +68,15 @@ def test_plan_only_offline(offline_orchestrator):
     assert plan.strip()
 
 
-def test_full_pipeline_offline(offline_orchestrator):
+def test_full_pipeline_offline(offline_orchestrator, tmp_path):
     """完整管线：solve → _save_outputs，验证全部工件落盘（含代码执行/台账）。"""
-    from agent_app.config import APP_ROOT
     from agent_app.ledger import read_runs
 
     result = offline_orchestrator.solve_with_plan("测试：完整管线产出验证")
     assert not result.has_errors, f"errors: {result.errors}"
-    log = offline_orchestrator._save_outputs(result)
+    out = tmp_path / "output"
+    log = offline_orchestrator._save_outputs(result, output_dir=out)
 
-    out = APP_ROOT / "output"
     assert (out / "modeling_report.md").exists()
     assert (out / "solve.py").exists()
     assert (out / "paper.tex").exists()

@@ -43,9 +43,9 @@ def _make_result() -> WorkflowResult:
 
 
 def test_save_outputs_creates_artifacts(orchestrator, tmp_path, monkeypatch):
-    out = Path(__file__).resolve().parent.parent / "output"
+    out = tmp_path / "output"
     result = _make_result()
-    log = orchestrator._save_outputs(result)
+    log = orchestrator._save_outputs(result, output_dir=out)
 
     assert (out / "modeling_report.md").exists()
     assert (out / "solve.py").exists()

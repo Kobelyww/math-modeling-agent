@@ -488,10 +488,10 @@ class Orchestrator:
                 return block.strip()
         return None
 
-    def _save_outputs(self, result: WorkflowResult) -> str:
+    def _save_outputs(self, result: WorkflowResult, output_dir: str | Path | None = None) -> str:
         """Persist outputs AND execute/compile them. Returns a build log."""
         from pathlib import Path
-        out = Path(__file__).resolve().parent / "output"
+        out = Path(output_dir) if output_dir else Path(__file__).resolve().parent / "output"
         out.mkdir(exist_ok=True)
         lines: list[str] = ["", "═" * 50, "  文件生成与验证", "═" * 50]
 
