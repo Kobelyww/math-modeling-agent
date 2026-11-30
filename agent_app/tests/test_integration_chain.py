@@ -68,6 +68,14 @@ def test_plan_only_offline(offline_orchestrator):
     assert plan.strip()
 
 
+def test_solve_with_review_offline(offline_orchestrator):
+    """自评审迭代策略（phase C 基础）：建模+评审循环离线跑通。"""
+    result = offline_orchestrator.solve_with_review("测试：评审迭代", max_review_rounds=1)
+    assert result.modeling.content
+    assert result.writing.content
+    assert not result.has_errors, f"errors: {result.errors}"
+
+
 def test_full_pipeline_offline(offline_orchestrator, tmp_path):
     """完整管线：solve → _save_outputs，验证全部工件落盘（含代码执行/台账）。"""
     from agent_app.ledger import read_runs
