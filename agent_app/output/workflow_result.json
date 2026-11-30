@@ -1,24 +1,24 @@
 {
-  "question": "测试：计算 1+1 并写一段摘要",
+  "question": "# 样例赛题（小型 MCM/ICM 风格，用于端到端测试）\n\n## 问题：城市共享单车调度优化\n\n某城市有 5 个共享单车停放点，早高峰期间各点需求量不同。现给出某日早高峰\n各停放点的借车/还车观测数据（见下表），请：\n\n1. 建立模型预测下一小时各停放点的净需求量（借车 − 还车）。\n2. 设计一个调度方案，使调度车从配送中心出发，向短缺站点补车、从过剩站点收车，\n   总行驶距离最短。\n3. 对预测误差做敏感性分析，讨论调度方案的稳健性。\n\n## 观测数据\n\n| 站点 | 借车数 | 还车数 | 当前存量 | 容量 |\n|------|--------|--------|----------|------|\n| A    | 42     | 18     | 15       | 40   |\n| B    | 30     | 35     | 28       | 40   |\n| C    | 55     | 20     | 8        | 40   |\n| D    | 25     | 40     | 33       | 40   |\n| E    | 38     | 22     | 12       | 40   |\n\n配送中心到各站点距离（km）：A=3, B=5, C=4, D=6, E=2。\n\n## 要求\n\n- 给出建模假设、符号说明、模型建立与求解。\n- 提供可运行的 Python 代码。\n- 撰写完整论文（含摘要、问题重述、假设、模型、求解、敏感性分析、参考文献）。",
   "modeling": {
-    "role": "modeler",
-    "content": "# 建模方案\n\n用算术模型。",
+    "role": "建模智能体",
+    "content": "演示代码：\n```python\nprint('offline demo')\n```",
     "review_feedback": null,
     "round_idx": 0
   },
   "programming": {
-    "role": "programmer",
-    "content": "实现如下：\n\n```python\nprint(1 + 1)\n```\n",
+    "role": "编程智能体",
+    "content": "演示代码：\n```python\nprint('offline demo')\n```",
     "review_feedback": null,
     "round_idx": 0
   },
   "writing": {
-    "role": "writer",
-    "content": "\\documentclass{article}\n\\begin{document}\n测试论文摘要。\n\\end{document}\n",
+    "role": "写作智能体",
+    "content": "\\documentclass{article}\n\\begin{document}\n\\begin{abstract} 离线演示摘要。 \\end{abstract}\n\\section{模型} 演示模型。\n\\end{document}",
     "review_feedback": null,
     "round_idx": 0
   },
-  "synthesis": "整合完成。",
+  "synthesis": "演示代码：\n```python\nprint('offline demo')\n```",
   "errors": [],
   "total_prompt_tokens": 0,
   "total_completion_tokens": 0,

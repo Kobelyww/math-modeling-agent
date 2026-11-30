@@ -1,3 +1,4 @@
-# 建模方案
-
-用算术模型。
+演示代码：
+```python
+print('offline demo')
+```
