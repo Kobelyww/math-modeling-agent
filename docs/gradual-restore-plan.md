@@ -28,7 +28,7 @@
 | 功能 | 来源 | 价值 | 测试门 |
 |------|------|------|--------|
 | 真实端到端验证 | 现有主链 | 确认 LLM 驱动真能出论文 | 一道真题产出 modeling_report/solve.py/paper.tex |
-| 数据分析工具 | `tools/data.py`（旧分支） | 赛题常带 CSV，需预处理 | 读 CSV + 统计摘要单测 |
+| 数据分析工具 | 新写 `data_quality`（旧 `tools/data.py` 是 native 栈 re-export，弃用） | 赛题 CSV 缺失/重复/异常 profiling | ✅ 已加，3 单测 |
 | 论文质量打磨 | 现有 writer + skills | 摘要/结构/符号规范 | 论文结构检查 |
 | 实验结果可复现 | 摘录 `runtime/experiment_ledger` 思路 | 代码+结果可追溯 | 运行台账落盘单测 |
 
@@ -66,4 +66,5 @@ git checkout codex/deepagent-native-rearchitecture -- agent_app/tools/data.py
 ## 下一步（立即）
 
 1. 真实端到端验证（阶段 A 第一项）——等花钱同意。
-2. 取回 `tools/data.py` 数据分析工具 + 补单测。
+2. ✅ 已补齐 `data_quality` 数据分析工具 + 3 单测（69 测试全过）。
+3. 下一块：论文质量打磨 / 实验结果可复现（阶段 A 剩余）。

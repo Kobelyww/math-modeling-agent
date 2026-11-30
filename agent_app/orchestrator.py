@@ -275,7 +275,7 @@ class Orchestrator:
 
         # Subagent system — configure LLM and register code tools
         configure_subagent_llm(base_llm)
-        from .tools import (python_exec, pip_install, read_csv_info,
+        from .tools import (python_exec, pip_install, read_csv_info, data_quality,
                            latex_template, latex_compile, latex_render_math,
                            calculator, current_time, save_note, read_note, list_notes,
                            nature_viz_template, model_reference, writing_rules,
@@ -289,7 +289,8 @@ class Orchestrator:
         # Register all tools for agent tool-calling
         _tool_map = {
             "python_exec": python_exec, "pip_install": pip_install,
-            "read_csv_info": read_csv_info, "latex_template": latex_template,
+            "read_csv_info": read_csv_info, "data_quality": data_quality,
+            "latex_template": latex_template,
             "latex_compile": latex_compile, "latex_render_math": latex_render_math,
             "calculator": calculator, "current_time": current_time,
             "save_note": save_note, "read_note": read_note, "list_notes": list_notes,
@@ -309,13 +310,13 @@ class Orchestrator:
         # Per-agent tool assignments — every agent gets write_file + save_note + spawn_subagent
         self._agent_tools: dict[str, list] = {
             "modeler": [write_file, save_note, spawn_subagent, web_search, search_arxiv, model_reference, writing_rules, read_file, search_content],
-            "programmer": [write_file, save_note, python_exec, spawn_subagent, read_file, search_files, search_content, read_csv_info, pip_install],
+            "programmer": [write_file, save_note, python_exec, spawn_subagent, read_file, search_files, search_content, read_csv_info, data_quality, pip_install],
             "code_debugger": [write_file, save_note, python_exec, read_file, search_content, spawn_subagent],
             "writer": [write_file, save_note, latex_template, latex_compile, spawn_subagent, web_search, read_note, writing_rules, read_file, list_directory],
             "synthesizer": [write_file, save_note, spawn_subagent, web_search, search_files, search_content, read_file, list_directory, web_fetch],
             "reviewer": [write_file, save_note, read_file, search_content, web_search],
             "planner": [write_file, save_note, spawn_subagent, web_search, model_reference, writing_rules, search_files, search_content, read_file],
-            "data_engineer": [write_file, save_note, read_csv_info, search_files, read_file, python_exec],
+            "data_engineer": [write_file, save_note, read_csv_info, data_quality, search_files, read_file, python_exec],
         }
 
         # 默认终止条件

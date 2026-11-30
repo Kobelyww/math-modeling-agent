@@ -440,6 +440,52 @@ def writing_rules() -> str:
 from ..exploration import EXPLORATION_TOOLS, write_file  # noqa: E402
 from ..subagent import spawn_subagent  # noqa: E402
 
+
+@tool
+def data_quality(filepath: str) -> str:
+    """Profile a CSV's data quality: missing values per column, duplicate rows,
+    and numeric outlier counts (IQR rule). Use before modeling to spot cleaning
+    needs in competition data."""
+    try:
+        import pandas as pd
+    except ImportError:
+        return "pandas is not installed. Run: pip install pandas"
+    path, path_error = _resolve_workspace_file(filepath)
+    if path_error:
+        return path_error
+    if not path.exists():
+        return f"File not found: {filepath}"
+    try:
+        df = pd.read_csv(path)
+        n = len(df)
+        lines = [f"Rows: {n}, Cols: {df.shape[1]}"]
+        missing = df.isna().sum()
+        missing = missing[missing > 0]
+        if len(missing):
+            lines.append("Missing values:\n" + "\n".join(
+                f"  {c}: {v} ({v / n:.1%})" for c, v in missing.items()))
+        else:
+            lines.append("Missing values: none")
+        lines.append(f"Duplicate rows: {int(df.duplicated().sum())}")
+        num = df.select_dtypes("number")
+        outliers = {}
+        for c in num.columns:
+            q1, q3 = num[c].quantile(0.25), num[c].quantile(0.75)
+            iqr = q3 - q1
+            if iqr > 0:
+                cnt = int(((num[c] < q1 - 1.5 * iqr) | (num[c] > q3 + 1.5 * iqr)).sum())
+                if cnt:
+                    outliers[c] = cnt
+        if outliers:
+            lines.append("Numeric outliers (IQR):\n" + "\n".join(
+                f"  {c}: {v}" for c, v in outliers.items()))
+        else:
+            lines.append("Numeric outliers: none")
+        return "\n".join(lines)[:4000]
+    except Exception as exc:
+        return f"Failed to profile CSV: {exc}"
+
+
 TOOLS = [
     calculator,
     current_time,
@@ -449,6 +495,7 @@ TOOLS = [
     write_file,
     python_exec,
     read_csv_info,
+    data_quality,
     pip_install,
     latex_template,
     latex_compile,
