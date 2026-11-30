@@ -16,3 +16,4 @@ numpy
 pandas
 dashscope
 deepagents>=0.5.0
+langgraph-checkpoint-sqlite>=3.1,<4

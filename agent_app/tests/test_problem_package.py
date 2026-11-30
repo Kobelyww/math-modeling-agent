@@ -65,3 +65,30 @@ def test_ingest_inputs_creates_problem_package_without_changing_question_markdow
     assert source_map["extraction_status"]["tables"] == {"status": "not_attempted", "count": 0}
     assert source_map["extraction_status"]["figures"] == {"status": "not_attempted", "count": 0}
     assert (run_dir / "question.md").read_text(encoding="utf-8") == question + "\n"
+
+
+def test_build_problem_package_recovers_embedded_visual_topology(tmp_path):
+    artifacts = ArtifactService(tmp_path)
+    figure = {
+        "title": "Assembly diagram",
+        "description": "Visible connector topology",
+        "topology": {
+            "nodes": ["part_1", "subassembly_1"],
+            "edges": [{"from": "part_1", "to": "subassembly_1"}],
+        },
+        "page": 2,
+        "bbox": [0.1, 0.2, 0.9, 0.7],
+        "method": "mimo_vision",
+        "confidence": 0.94,
+        "unresolved_labels": [],
+        "warnings": [],
+    }
+    question = "问题1：建立模型。\n[视觉图形证据] " + json.dumps(
+        figure, ensure_ascii=False, separators=(",", ":")
+    )
+
+    build_problem_package(artifacts, question=question)
+
+    stored = json.loads((tmp_path / "figures.json").read_text(encoding="utf-8"))
+    assert stored["figures"][0]["topology"] == figure["topology"]
+    assert stored["figures"][0]["source"]["page"] == 2

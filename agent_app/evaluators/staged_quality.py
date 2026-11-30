@@ -71,7 +71,24 @@ ALGORITHM_REQUIRED_MARKERS = {
     "步骤": ("步骤", "step", "pseudocode", "伪代码"),
 }
 ALGORITHM_STRATEGY_PATTERN = re.compile(
-    r"(算法策略|算法|strategy|method)[^\S\r\n]*[:：][^\S\r\n]*\S",
+    r"(?:\*\*|__)?"
+    r"(?:算法名称|算法策略|算法|algorithm(?:[ \t]+(?:name|strategy))?|strategy|method)"
+    r"(?:\*\*|__)?[^\S\r\n]*[:：][^\S\r\n]*\S",
+    re.IGNORECASE,
+)
+ALGORITHM_STRATEGY_HEADING_PATTERN = re.compile(
+    r"[ \t]*#{1,6}[ \t]+"
+    r"(?:\*\*|__)?"
+    r"(?:算法名称|算法策略|算法|algorithm(?:[ \t]+(?:name|strategy))?|strategy|method)"
+    r"(?:\*\*|__)?"
+    r"(?:[ \t]*[:：][ \t]*(?P<inline>\S.*))?[ \t]*",
+    re.IGNORECASE,
+)
+ALGORITHM_EMPTY_LABEL_PATTERN = re.compile(
+    r"(?:\*\*|__)?"
+    r"(?:算法名称|算法策略|算法|algorithm(?:[ \t]+(?:name|strategy))?|strategy|method)"
+    r"(?:\*\*|__)?"
+    r"[ \t]*[:：]?[ \t]*",
     re.IGNORECASE,
 )
 ALGORITHM_COMPLEXITY_MARKERS = (
@@ -219,7 +236,7 @@ def evaluate_algorithm_artifact(algorithm_path: Path, result_path: Path) -> Qual
         for label, markers in ALGORITHM_REQUIRED_MARKERS.items():
             if not any(marker.lower() in normalized_algorithm for marker in markers):
                 fixes.append(f"算法说明缺少{label}schema或步骤")
-        if not ALGORITHM_STRATEGY_PATTERN.search(algorithm_text):
+        if not _has_algorithm_strategy(algorithm_text):
             fixes.append("算法说明缺少算法策略或名称")
         if not any(marker.lower() in normalized_algorithm for marker in ALGORITHM_COMPLEXITY_MARKERS):
             fixes.append("算法说明缺少复杂度或搜索空间说明")
@@ -238,6 +255,28 @@ def evaluate_algorithm_artifact(algorithm_path: Path, result_path: Path) -> Qual
         fixes.extend(_result_numeric_value_fixes(Path(result_path), result_text))
 
     return _quality_report("algorithm", fixes, total_checks=4)
+
+
+def _has_algorithm_strategy(text: str) -> bool:
+    if ALGORITHM_STRATEGY_PATTERN.search(text):
+        return True
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        heading = ALGORITHM_STRATEGY_HEADING_PATTERN.fullmatch(line)
+        if heading is None:
+            continue
+        if heading.group("inline"):
+            return True
+        for candidate in lines[index + 1 :]:
+            body = candidate.strip()
+            if not body:
+                continue
+            if body.startswith("#"):
+                break
+            if ALGORITHM_EMPTY_LABEL_PATTERN.fullmatch(body):
+                continue
+            return True
+    return False
 
 
 def evaluate_symbol_table(
@@ -510,6 +549,31 @@ def _evaluate_symbol_delta_artifact(path: Path) -> QualityReport:
     if not isinstance(payload, list):
         fixes.append("symbol_delta.json 必须是 SymbolDefinition 列表")
         return _quality_report("symbol_delta", fixes, total_checks=2)
+    for index, item in enumerate(payload):
+        if not isinstance(item, dict):
+            fixes.append(
+                f"symbol_delta.json 第 {index + 1} 条符号定义必须是 JSON 对象"
+            )
+            continue
+        missing_fields = []
+        for field_name in (
+            "symbol",
+            "meaning",
+            "unit",
+            "source_subproblem_id",
+        ):
+            if _is_blank_symbol_text(item.get(field_name)):
+                missing_fields.append(field_name)
+        for field_name in ("first_used_in", "definition_artifact"):
+            if _is_unset_symbol_path(item.get(field_name)):
+                missing_fields.append(field_name)
+        if missing_fields:
+            fixes.append(
+                f"symbol_delta.json 第 {index + 1} 条符号定义缺少字段: "
+                + "、".join(missing_fields)
+            )
+    if fixes:
+        return _quality_report("symbol_delta", fixes, total_checks=max(2, len(payload)))
     try:
         symbols = from_json_dict(list[SymbolDefinition], payload)
     except (TypeError, ValueError, AttributeError) as exc:

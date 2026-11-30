@@ -1,16 +1,12 @@
 from __future__ import annotations
 
 import json
-import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from agent_app.infra.redaction import is_secret_key, redact_payload, redact_text
 
-REDACTED = "[REDACTED]"
-SECRET_KEY_EXACT = {"apikey", "authorization"}
-SECRET_KEY_PATTERNS = {"api_key", "token", "secret", "password", "private_key", "cookie"}
-SECRET_TEXT_PATTERN = re.compile(r"\b(?:sk-[^\s\"']+|Bearer\s+[^\s\"']+)")
 
 
 class RunTraceWriter:
@@ -22,7 +18,7 @@ class RunTraceWriter:
         path = self._trace_path(relative_path)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
-            json.dumps(self._redact(payload), ensure_ascii=False, indent=2),
+            json.dumps(redact_payload(payload), ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
         return path
@@ -30,7 +26,7 @@ class RunTraceWriter:
     def write_text(self, relative_path: str, content: str) -> Path:
         path = self._trace_path(relative_path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(self._redact_text(content), encoding="utf-8")
+        path.write_text(redact_text(content), encoding="utf-8")
         return path
 
     def append_event(self, stage: str, payload: Any) -> Path:
@@ -39,7 +35,7 @@ class RunTraceWriter:
         event = {
             "created_at": self._now(),
             "stage": stage,
-            "payload": self._redact(payload),
+            "payload": redact_payload(payload),
         }
         with path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(event, ensure_ascii=False) + "\n")
@@ -85,27 +81,15 @@ class RunTraceWriter:
         return candidate
 
     def _redact(self, value: Any) -> Any:
-        if isinstance(value, dict):
-            return {
-                key: REDACTED if self._is_secret_key(str(key)) else self._redact(item)
-                for key, item in value.items()
-            }
-        if isinstance(value, list):
-            return [self._redact(item) for item in value]
-        if isinstance(value, tuple):
-            return [self._redact(item) for item in value]
-        if isinstance(value, str):
-            return self._redact_text(value)
-        return value
+        return redact_payload(value)
 
     @staticmethod
     def _redact_text(content: str) -> str:
-        return SECRET_TEXT_PATTERN.sub(REDACTED, content)
+        return redact_text(content)
 
     @staticmethod
     def _is_secret_key(key: str) -> bool:
-        normalized = key.lower().replace("-", "_")
-        return normalized in SECRET_KEY_EXACT or any(pattern in normalized for pattern in SECRET_KEY_PATTERNS)
+        return is_secret_key(key)
 
     @staticmethod
     def _safe_name(name: str) -> str:

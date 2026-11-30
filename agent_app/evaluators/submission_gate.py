@@ -136,7 +136,7 @@ def _validate_symbol_table_path(
     try:
         symbols = from_json_dict(list[SymbolDefinition], payload)
     except (TypeError, ValueError, AttributeError) as exc:
-        fixes.append(f"staged 符号表格式错误: {display_path} ({exc})")
+        fixes.append(f"staged 符号表中的符号定义格式错误: {display_path} ({exc})")
         return
     if not symbols:
         fixes.append(f"staged 符号表不能为空: {display_path}")

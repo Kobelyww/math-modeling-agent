@@ -421,6 +421,93 @@ def test_algorithm_gate_requires_strategy_complexity_and_fallback(tmp_path):
     assert any("失败" in item or "回退" in item for item in report.required_fixes)
 
 
+@pytest.mark.parametrize("heading", ["## 算法名称", "## 算法策略"])
+def test_algorithm_gate_accepts_strategy_in_markdown_heading(tmp_path, heading):
+    _, evaluate_algorithm_artifact, _, _ = _load_gates()
+    algorithm_path = tmp_path / "algorithm.md"
+    algorithm_path.write_text(
+        f"{heading}\n"
+        "枚举全部可行检测决策并选择总成本最小的方案。\n"
+        "## 输入 schema\n成本参数表和约束上界。\n"
+        "## 输出 schema\ndecision、objective、estimate、diagnostic。\n"
+        "## 步骤\n1. 读取参数；2. 枚举可行解；3. 输出最优解。\n"
+        "## 复杂度\nO(n)，搜索空间随候选决策数量线性增长。\n"
+        "## 失败与回退\n若参数缺失则停止提交并请求补充数据。\n",
+        encoding="utf-8",
+    )
+    result_path = tmp_path / "result.csv"
+    result_path.write_text(
+        "case,decision,objective,estimate,diagnostic\n"
+        "base,inspect,12.5,0.91,ok\n",
+        encoding="utf-8",
+    )
+
+    report = evaluate_algorithm_artifact(algorithm_path, result_path)
+
+    assert report.passed is True
+
+
+@pytest.mark.parametrize(
+    "strategy_line",
+    [
+        "**算法名称**: Evidence-Grounded Rule Extraction",
+        "__Algorithm Strategy__: Enumerate bounded evidence-backed rules",
+        "### **算法策略**: 枚举有证据支撑的规则",
+    ],
+)
+def test_algorithm_gate_accepts_markdown_emphasized_strategy_label(
+    tmp_path,
+    strategy_line,
+):
+    _, evaluate_algorithm_artifact, _, _ = _load_gates()
+    algorithm_path = tmp_path / "algorithm.md"
+    algorithm_path.write_text(
+        f"{strategy_line}\n"
+        "输入 schema：参数表。\n"
+        "输出 schema：decision、objective、estimate、diagnostic。\n"
+        "步骤：读取、求解、输出。\n"
+        "复杂度：O(n)。\n"
+        "失败与回退：参数缺失时停止提交。\n",
+        encoding="utf-8",
+    )
+    result_path = tmp_path / "result.csv"
+    result_path.write_text(
+        "case,decision,objective,estimate,diagnostic\n"
+        "base,inspect,12.5,0.91,ok\n",
+        encoding="utf-8",
+    )
+
+    report = evaluate_algorithm_artifact(algorithm_path, result_path)
+
+    assert report.passed is True
+
+
+def test_algorithm_gate_rejects_empty_markdown_strategy_heading(tmp_path):
+    _, evaluate_algorithm_artifact, _, _ = _load_gates()
+    algorithm_path = tmp_path / "algorithm.md"
+    algorithm_path.write_text(
+        "## 算法策略\n"
+        "算法策略：\n"
+        "## 输入 schema\n成本参数表。\n"
+        "## 输出 schema\ndecision、objective、estimate、diagnostic。\n"
+        "## 步骤\n读取、求解、输出。\n"
+        "## 复杂度\nO(n)。\n"
+        "## 失败与回退\n参数缺失时停止提交。\n",
+        encoding="utf-8",
+    )
+    result_path = tmp_path / "result.csv"
+    result_path.write_text(
+        "case,decision,objective,estimate,diagnostic\n"
+        "base,inspect,12.5,0.91,ok\n",
+        encoding="utf-8",
+    )
+
+    report = evaluate_algorithm_artifact(algorithm_path, result_path)
+
+    assert report.passed is False
+    assert any("算法策略" in item for item in report.required_fixes)
+
+
 def test_symbol_table_rejects_incomplete_entries_and_missing_used_symbols():
     _, _, evaluate_symbol_table, _ = _load_gates()
     symbols = [

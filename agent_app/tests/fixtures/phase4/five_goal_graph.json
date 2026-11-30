@@ -1,0 +1,49 @@
+{
+  "nodes": [
+    {
+      "goal_id": "sensor-audit",
+      "title": "Sensor audit",
+      "objective": "Audit sensor observations",
+      "dependencies": [],
+      "required_data": ["inputs/sensors.csv"],
+      "acceptance_criteria": ["Sensor quality risks are enumerated"],
+      "expected_artifacts": ["results/sensor-audit.csv"]
+    },
+    {
+      "goal_id": "estimate-demand",
+      "title": "Demand estimation",
+      "objective": "Estimate demand with uncertainty",
+      "dependencies": [],
+      "required_data": ["inputs/demand.csv"],
+      "acceptance_criteria": ["Demand estimates include uncertainty"],
+      "expected_artifacts": ["results/estimate-demand.csv"]
+    },
+    {
+      "goal_id": "allocate-resources",
+      "title": "Resource allocation",
+      "objective": "Allocate constrained resources",
+      "dependencies": ["sensor-audit", "estimate-demand"],
+      "required_data": ["inputs/capacity.csv"],
+      "acceptance_criteria": ["The allocation is feasible and reproducible"],
+      "expected_artifacts": ["results/allocate-resources.csv"]
+    },
+    {
+      "goal_id": "stress-test",
+      "title": "Stress test",
+      "objective": "Stress-test the allocation",
+      "dependencies": ["allocate-resources"],
+      "required_data": ["inputs/scenarios.csv"],
+      "acceptance_criteria": ["Stress cases identify decision boundaries"],
+      "expected_artifacts": ["results/stress-test.csv"]
+    },
+    {
+      "goal_id": "policy-recommendation",
+      "title": "Policy recommendation",
+      "objective": "Synthesize bounded recommendations",
+      "dependencies": ["allocate-resources", "stress-test"],
+      "required_data": [],
+      "acceptance_criteria": ["Recommendations cite allocation and stress evidence"],
+      "expected_artifacts": ["results/policy-recommendation.csv"]
+    }
+  ]
+}

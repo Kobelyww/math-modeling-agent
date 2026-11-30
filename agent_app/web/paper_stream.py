@@ -53,10 +53,21 @@ class EventDrivingCoordinator:
         ("package_submission", "打包提交", "package_submission"),
     )
 
-    def __init__(self, run_store, emit: PaperEventHandler) -> None:
+    def __init__(
+        self,
+        run_store,
+        emit: PaperEventHandler,
+        **services: Any,
+    ) -> None:
         self.run_store = run_store
         self.emit = emit
-        self.tools = {tool.name: tool for tool in make_competition_tools(run_store=run_store)}
+        self.tools = {
+            tool.name: tool
+            for tool in make_competition_tools(
+                run_store=run_store,
+                **services,
+            )
+        }
 
     def invoke(self, payload: dict[str, Any]) -> dict[str, Any]:
         run_id = payload["run_id"]

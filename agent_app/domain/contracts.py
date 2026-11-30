@@ -92,6 +92,10 @@ class ModelContract:
     limitations: list[str] = field(default_factory=list)
     result_files: list[str] = field(default_factory=list)
     experiment_to_claim_links: list[str] = field(default_factory=list)
+    knowledge_index_version: str = ""
+    retrieved_card_ids: list[str] = field(default_factory=list)
+    method_selection_rationale: list[str] = field(default_factory=list)
+    rejected_alternatives: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -103,6 +107,9 @@ class ExperimentContract:
     parameter_audit_path: Path = Path("results/parameter_audit.json")
     validation_checks: list[str] = field(default_factory=list)
     rerun_conditions: list[str] = field(default_factory=list)
+    knowledge_index_version: str = ""
+    retrieved_card_ids: list[str] = field(default_factory=list)
+    experiment_to_conclusion_links: list[str] = field(default_factory=list)
 
 
 @dataclass

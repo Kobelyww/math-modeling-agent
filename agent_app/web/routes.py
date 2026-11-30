@@ -8,8 +8,6 @@ import json
 import logging
 import os
 import re
-import urllib.error
-import urllib.request
 import uuid
 from asyncio import Lock
 from pathlib import Path
@@ -24,6 +22,11 @@ from ..config import APP_ROOT, Settings, load_settings
 from ..deepagent.runner import CompetitionPaperRunner
 from ..domain.models import RunSpec
 from ..interfaces.web import resolve_paper_input_paths, serialize_run_result
+from ..knowledge.vision import (
+    MimoVisionClient,
+    VisionReconstructionError,
+    parse_figure_evidence,
+)
 from ..nature_skills import list_available_skills
 from ..orchestrator import Orchestrator, WorkflowResult
 from ..memory import MemoryManager
@@ -141,6 +144,20 @@ async def create_paper_run(data: dict):
         runner.run,
         RunSpec(question=question, data_files=data_files, reference_files=reference_files),
     )
+    return serialize_run_result(result)
+
+
+@router.post("/api/paper/runs/{run_id}/resume")
+async def resume_paper_run(run_id: str):
+    runner = CompetitionPaperRunner.from_settings(_settings)
+    try:
+        result = await asyncio.to_thread(runner.resume, run_id)
+    except FileNotFoundError:
+        return JSONResponse({"error": "运行不存在"}, status_code=404)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except RuntimeError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=409)
     return serialize_run_result(result)
 
 
@@ -490,55 +507,53 @@ def _mimo_table_vision_config() -> dict[str, str] | None:
 
 
 def _call_mimo_table_vision(image_b64: str, config: dict[str, str], page_number: int) -> str:
-    payload = {
-        "model": config["model"],
-        "messages": [
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "text",
-                        "text": (
-                            "请识别这页数学建模题目中的所有表格，严格输出 Markdown 表格。"
-                            "如果有多个表格，请分别用“[视觉重建表格 N]”标注。"
-                            "不要解释，不要省略空单元格，不要编造页面上不存在的数据。"
-                        ),
-                    },
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": f"data:image/png;base64,{image_b64}"},
-                    },
-                ],
-            }
-        ],
-        "temperature": 0,
-    }
-    req = urllib.request.Request(
-        config["api_base"] + "/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Authorization": "Bearer " + config["api_key"],
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(req, timeout=60) as response:
-            data = json.loads(response.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        reconstruction = MimoVisionClient(
+            api_key=config["api_key"],
+            api_base=config["api_base"],
+            model=config["model"],
+        ).reconstruct_figures(
+            base64.b64decode(image_b64),
+            page_number=page_number,
+            source_id="web_pdf_upload",
+        )
+    except (ValueError, VisionReconstructionError) as exc:
         logger.info("[PDF] Mimo 表格视觉重建失败 page=%s: %s", page_number, exc)
         return ""
-    choices = data.get("choices") or []
-    if not choices:
-        return ""
-    message = choices[0].get("message", {})
-    content = message.get("content", "")
-    if isinstance(content, list):
-        content = "\n".join(
-            item.get("text", "") if isinstance(item, dict) else str(item)
-            for item in content
+    if reconstruction.tables:
+        return "\n\n".join(reconstruction.tables)
+    return reconstruction.markdown
+
+
+def _reconstruct_figures_with_mimo(page, page_number: int) -> list[dict]:
+    config = _mimo_table_vision_config()
+    if not config:
+        return []
+    try:
+        pix = page.get_pixmap(matrix=__import__("fitz").Matrix(2, 2), alpha=False)
+        reconstruction = MimoVisionClient(
+            api_key=config["api_key"],
+            api_base=config["api_base"],
+            model=config["model"],
+        ).reconstruct(
+            pix.tobytes("png"),
+            page_number=page_number,
+            source_id="web_pdf_upload",
         )
-    return str(content).strip()
+    except (ValueError, VisionReconstructionError) as exc:
+        logger.info("[PDF] Mimo 图形视觉重建失败 page=%s: %s", page_number, exc)
+        return []
+    figures: list[dict] = []
+    for raw_figure in reconstruction.figures:
+        try:
+            figure = parse_figure_evidence(raw_figure, source_page=page_number)
+        except VisionReconstructionError:
+            continue
+        figure["page"] = page_number
+        figure["method"] = "mimo_vision"
+        figure.setdefault("confidence", reconstruction.confidence)
+        figures.append(figure)
+    return figures
 
 
 def _reconstruct_tables_with_mimo(page, page_number: int) -> str:
@@ -582,6 +597,7 @@ async def upload_pdf(file: UploadFile = File(...)):
         table_reconstructed = 0
         image_count = 0
         vision_tables: list[str] = []
+        vision_figures: list[dict] = []
 
         for pi, page in enumerate(doc):
             page_lines: list[str] = []
@@ -627,6 +643,15 @@ async def upload_pdf(file: UploadFile = File(...)):
                 page_lines.append(f"\n[本页含 {len(imgs)} 张嵌入图片]")
                 image_count += len(imgs)
 
+            # Vector diagrams are not reported by get_images(). Render the page and
+            # ask vision to recover only topology supported by visible connectors.
+            try:
+                drawing_count = len(page.get_drawings())
+            except Exception:
+                drawing_count = 0
+            if drawing_count >= 40 and len(vision_figures) < 8:
+                vision_figures.extend(_reconstruct_figures_with_mimo(page, pi + 1))
+
             page_parts.append("\n".join(page_lines))
 
         total_pages = doc.page_count
@@ -641,6 +666,12 @@ async def upload_pdf(file: UploadFile = File(...)):
             if fallback_tables:
                 full_text += "\n\n── 表格文本重建 ──\n" + "\n\n".join(fallback_tables)
                 table_count += len(fallback_tables)
+        if vision_figures:
+            full_text += "\n\n── Mimo 视觉图形重建 ──\n"
+            full_text += "\n".join(
+                "[视觉图形证据] " + json.dumps(item, ensure_ascii=False, separators=(",", ":"))
+                for item in vision_figures
+            )
         # 检查是否有实质性内容（排除每页的纯页头）
         has_content = any(
             p.split("\n", 1)[1].strip() if "\n" in p else False
@@ -724,6 +755,8 @@ async def upload_pdf(file: UploadFile = File(...)):
             "table_reconstruction_provider": "mimo-v2.5" if table_reconstructed else ("text_fallback" if _fallback_tables_from_text(full_text) else ""),
             "image_count": image_count,
             "image_described": len(image_descriptions),
+            "figure_count": len(vision_figures),
+            "figures": vision_figures,
         }
     except ImportError:
         return JSONResponse({"error": "PyMuPDF 未安装，无法解析 PDF"}, status_code=500)

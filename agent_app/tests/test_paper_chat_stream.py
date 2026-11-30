@@ -280,3 +280,37 @@ def test_paper_chat_start_endpoint_rejects_empty_question():
 
     assert response.status_code == 400
     assert response.json()["error"] == "问题不能为空"
+
+
+def test_paper_resume_endpoint_reuses_existing_run(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from agent_app.domain.models import RunResult, RunStage, RunStatus
+    from agent_app.web import routes
+    from agent_app.web.main import app
+
+    calls = []
+
+    class FakeRunner:
+        def resume(self, run_id):
+            calls.append(run_id)
+            return RunResult(
+                run_id=run_id,
+                status=RunStatus.PARTIAL,
+                stage=RunStage.REVIEW_AND_REVISE,
+                summary="remaining reviewers resumed",
+            )
+
+    monkeypatch.setattr(
+        routes.CompetitionPaperRunner,
+        "from_settings",
+        lambda settings: FakeRunner(),
+    )
+    client = TestClient(app)
+
+    response = client.post("/api/paper/runs/run_resume_123/resume")
+
+    assert response.status_code == 200
+    assert response.json()["run_id"] == "run_resume_123"
+    assert response.json()["summary"] == "remaining reviewers resumed"
+    assert calls == ["run_resume_123"]

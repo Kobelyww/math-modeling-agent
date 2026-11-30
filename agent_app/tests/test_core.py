@@ -78,7 +78,7 @@ class TestSettings:
         assert settings.api_key == "deepseek-key"
         assert settings.api_base == "https://api.deepseek.com"
         assert settings.model == "deepseek-chat"
-        assert os.environ["DEEPSEEK_API_KEY"] == "deepseek-key"
+        assert "DEEPSEEK_API_KEY" not in os.environ
 
 
 class TestLLMFactory:
@@ -125,6 +125,30 @@ class TestLLMFactory:
         llm_module.create_llm(settings)
 
         assert "max_tokens" not in seen
+
+    def test_create_llm_applies_request_timeout_and_retry_budget(self, monkeypatch):
+        from agent_app import llm as llm_module
+
+        seen = {}
+
+        class FakeChatDeepSeek:
+            def __init__(self, **kwargs):
+                seen.update(kwargs)
+
+        monkeypatch.setattr(llm_module, "ChatDeepSeek", FakeChatDeepSeek)
+        settings = Settings(
+            api_key="test-key",
+            api_base=None,
+            model="deepseek-chat",
+            temperature=0.3,
+            max_retries=2,
+            model_request_timeout=17.5,
+        )
+
+        llm_module.create_llm(settings)
+
+        assert seen["request_timeout"] == 17.5
+        assert seen["max_retries"] == 2
 
 
 class TestRetryClassification:

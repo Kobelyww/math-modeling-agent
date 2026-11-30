@@ -163,14 +163,21 @@ def test_competition_tools_return_required_structured_shapes(tmp_path):
     )
     assert review["quality_report"]["gate_name"] == "review"
     assert review["quality_report"]["passed"] is False
-    assert any(
+    assert not any(
         "solution contract status" in fix
         for fix in review["quality_report"]["required_fixes"]
     )
     assert any(
-        "staged_solution_package_q1_review.md" in path
-        for path in review["subagent_review_paths"]
+        "缺少论文章节" in fix
+        for fix in review["quality_report"]["required_fixes"]
     )
+    run_dir = store.run_dir(state.run_id)
+    staged_report = json.loads(
+        (run_dir / "trace" / "gate_reports" / "staged_solution_package_q1.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert staged_report["passed"] is True
     assert review["review_report_path"].endswith("review_report.md")
     assert "path" not in review
 

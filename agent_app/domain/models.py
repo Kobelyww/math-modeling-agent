@@ -206,6 +206,8 @@ class RunState:
     elapsed_seconds: float = 0.0
     created_at: str = ""
     updated_at: str = ""
+    knowledge_index_version: str = ""
+    retrieval_manifest_path: Path | None = None
 
 
 @dataclass

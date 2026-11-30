@@ -32,6 +32,68 @@ def _tools_for(store: RunStore) -> dict[str, object]:
     return {tool.name: tool for tool in make_competition_tools(run_store=store)}
 
 
+def _complete_h1_paper_markdown() -> str:
+    sections = [
+        "摘要",
+        "关键词",
+        "问题重述",
+        "模型假设",
+        "符号说明",
+        "问题分析",
+        "模型建立与求解",
+        "结果分析",
+        "灵敏度",
+        "模型评价",
+        "参考文献",
+        "附录",
+    ]
+    paragraphs = []
+    for section in sections:
+        if section == "关键词":
+            body = "水质评价；数学建模；证据追踪；结果解释"
+        elif section == "模型建立与求解":
+            body = (
+                "## 建模推导\n\n"
+                f"{section} 使用题面数据、阶段求解结果和证据文件展开说明。"
+                f"{section} 明确给出变量、假设、算法步骤、结果解释与论文结论之间的关系。"
+                f"{section} 还说明适用条件、局限性和复现实验路径，避免只给出流程摘要。"
+            )
+        else:
+            body = (
+                f"{section} 使用题面数据、阶段求解结果和证据文件展开说明。"
+                f"{section} 明确给出变量、假设、算法步骤、结果解释与论文结论之间的关系。"
+                f"{section} 还说明适用条件、局限性和复现实验路径，避免只给出流程摘要。"
+            )
+        paragraphs.append(f"# {section}\n\n{body}")
+    return "\n\n".join(paragraphs)
+
+
+def _writer_like_numbered_paper_markdown() -> str:
+    long_body = (
+        "本节使用题面数据、阶段求解结果和证据文件展开说明，"
+        "明确给出变量、假设、算法步骤、结果解释与论文结论之间的关系，"
+        "同时说明适用条件、局限性和复现实验路径，避免只给出流程摘要。"
+    )
+    return "\n\n".join(
+        [
+            "# 摘要\n\n"
+            + long_body * 3
+            + "\n\n**关键词**：水质评价；数学建模；证据追踪；结果解释",
+            "# 1. 问题重述\n\n" + long_body * 3,
+            "# 2. 模型假设\n\n" + long_body * 3,
+            "# 3. 符号说明\n\n" + long_body * 3,
+            "# 4. 问题分析\n\n" + long_body * 3,
+            "# 5. 模型建立\n\n## 5.1 建模推导\n\n" + long_body * 3,
+            "# 6. 求解与结果分析\n\n" + long_body * 3,
+            "# 7. 灵敏度分析\n\n" + long_body * 3,
+            "# 8. 模型评价\n\n" + long_body * 3,
+            "# 参考文献\n\n[1] 质量控制与运筹优化相关资料。\n" + long_body,
+            "# 附录\n\n代码入口见 solve.py，结果文件见 results 目录，审查报告见 reviews 目录。"
+            + long_body,
+        ]
+    )
+
+
 class FailingGenerationService:
     def __init__(self):
         self.calls = []
@@ -94,6 +156,21 @@ def test_production_b_looking_text_uses_generic_cumcm_contract_workflow(tmp_path
     assert experiment["experiment_result"]["execution_status"] == "success"
     assert (run_dir / "results" / "q1_result.csv").exists()
     assert (run_dir / "results" / "subproblem_summary.csv").exists()
+    for subproblem_id in ("q1", "q2", "q3", "q4"):
+        contract = json.loads(
+            (
+                run_dir
+                / "subproblems"
+                / subproblem_id
+                / "solution_contract.json"
+            ).read_text(encoding="utf-8")
+        )
+        with (
+            run_dir / "subproblems" / subproblem_id / "result.csv"
+        ).open("r", encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        assert contract["status"] == "complete"
+        assert rows
     for relative_path in b_fixture_result_files:
         assert not (run_dir / relative_path).exists()
 
@@ -314,6 +391,8 @@ def test_generic_run_experiment_writes_staged_subproblem_packages(tmp_path):
     run_dir = store.run_dir(state.run_id)
     q1_contract_path = run_dir / "subproblems" / "q1" / "solution_contract.json"
     q1_result_path = run_dir / "subproblems" / "q1" / "result.csv"
+    q2_contract_path = run_dir / "subproblems" / "q2" / "solution_contract.json"
+    q2_result_path = run_dir / "subproblems" / "q2" / "result.csv"
     assert q1_contract_path.exists()
     assert (run_dir / "subproblems" / "q1" / "model_derivation.md").exists()
     assert (run_dir / "subproblems" / "q1" / "algorithm.md").exists()
@@ -327,16 +406,26 @@ def test_generic_run_experiment_writes_staged_subproblem_packages(tmp_path):
         run_dir / "symbol_table.json"
     )
     contract = json.loads(q1_contract_path.read_text(encoding="utf-8"))
-    assert contract["status"] == "draft"
+    assert contract["status"] == "complete"
+    q2_contract = json.loads(q2_contract_path.read_text(encoding="utf-8"))
+    assert q2_contract["status"] == "complete"
     claims = json.loads(
         (run_dir / "subproblems" / "q1" / "claim_delta.json").read_text(
             encoding="utf-8"
         )
     )
-    assert claims[0]["status"] == "unsupported"
+    assert claims[0]["status"] == "supported"
     with q1_result_path.open("r", encoding="utf-8", newline="") as handle:
         q1_rows = list(csv.DictReader(handle))
-    assert q1_rows == []
+    with q2_result_path.open("r", encoding="utf-8", newline="") as handle:
+        q2_rows = list(csv.DictReader(handle))
+    assert len(q1_rows) == 1
+    assert len(q2_rows) == 1
+    for row in [q1_rows[0], q2_rows[0]]:
+        assert row["decision"]
+        assert float(row["objective_value"]) > 0
+        assert float(row["estimate"]) > 0
+        assert row["diagnostic"]
     assert "baseline" not in q1_result_path.read_text(encoding="utf-8").lower()
 
 
@@ -454,11 +543,13 @@ def test_generic_review_submission_records_staged_quality_gate_reports(tmp_path)
     assert (run_dir / "trace" / "gate_reports" / "algorithm_gate_q1.json").exists()
     assert (run_dir / "trace" / "gate_reports" / "symbol_gate.json").exists()
     assert review["quality_report"]["passed"] is False
-    assert any(
-        "staged_solution_package_q1_review.md" in path
-        for path in review["subagent_review_paths"]
+    staged_report = json.loads(
+        (run_dir / "trace" / "gate_reports" / "staged_solution_package_q1.json").read_text(
+            encoding="utf-8"
+        )
     )
-    assert any(
+    assert staged_report["passed"] is True
+    assert not any(
         "solution contract status" in fix
         for fix in review["quality_report"]["required_fixes"]
     )
@@ -1131,6 +1222,115 @@ def test_review_submission_writes_paper_gate_report_when_markdown_is_missing(tmp
     assert paper_gate_path.exists()
     assert "缺少论文章节" in paper_gate_path.read_text(encoding="utf-8")
     assert "缺少论文章节" in paper_review
+
+
+def test_review_submission_parses_h1_paper_sections_without_missing_section_false_positive(tmp_path):
+    store = RunStore(output_root=tmp_path)
+    state = store.create_run(RunSpec(question="C 题 河流水质评价。问题1：评价水质。"))
+    run_dir = store.run_dir(state.run_id)
+    (run_dir / "modeling_report.md").write_text(
+        "模型报告说明水质评价问题、指标归一化、综合评分公式和结果解释。"
+        * 20,
+        encoding="utf-8",
+    )
+    (run_dir / "solve.py").write_text(
+        "def main():\n"
+        "    subproblem_id = 'q1'\n"
+        "    print(subproblem_id)\n"
+        "\n"
+        "if __name__ == '__main__':\n"
+        "    main()\n",
+        encoding="utf-8",
+    )
+    (run_dir / "paper.md").write_text(
+        _complete_h1_paper_markdown(),
+        encoding="utf-8",
+    )
+    (run_dir / "paper.tex").write_text(
+        "\\documentclass{ctexart}\n"
+        "\\begin{document}\n"
+        "\\section{摘要} 水质评价模型摘要。\n"
+        "\\section{模型建立与求解} 给出模型与求解过程。\n"
+        "\\section{结果分析} 给出结果解释。\n"
+        "\\end{document}\n",
+        encoding="utf-8",
+    )
+    tools = _tools_for(store)
+
+    review = tools["review_submission"].invoke(
+        {
+            "run_id": state.run_id,
+            "paper_draft": {},
+            "experiment_result": {},
+            "artifacts": ["modeling_report.md", "solve.py", "paper.md", "paper.tex"],
+        }
+    )
+
+    paper_gate_path = run_dir / "trace" / "gate_reports" / "paper_gate.json"
+    paper_gate_text = paper_gate_path.read_text(encoding="utf-8")
+    paper_review = (run_dir / "reviews" / "paper_review.md").read_text(encoding="utf-8")
+
+    assert paper_gate_path.exists()
+    assert "缺少论文章节" not in paper_gate_text
+    assert "章节内容过短: 模型建立与求解" not in paper_gate_text
+    assert "缺少论文章节" not in paper_review
+    assert "章节内容过短: 模型建立与求解" not in paper_review
+    assert not any(
+        "缺少论文章节" in fix
+        for fix in review["quality_report"]["required_fixes"]
+    )
+
+
+def test_review_submission_parses_numbered_writer_headings_and_keyword_line(tmp_path):
+    store = RunStore(output_root=tmp_path)
+    state = store.create_run(RunSpec(question="C 题 河流水质评价。问题1：评价水质。"))
+    run_dir = store.run_dir(state.run_id)
+    (run_dir / "modeling_report.md").write_text(
+        "模型报告说明水质评价问题、指标归一化、综合评分公式和结果解释。"
+        * 20,
+        encoding="utf-8",
+    )
+    (run_dir / "solve.py").write_text(
+        "def main():\n"
+        "    subproblem_id = 'q1'\n"
+        "    print(subproblem_id)\n",
+        encoding="utf-8",
+    )
+    (run_dir / "paper.md").write_text(
+        _writer_like_numbered_paper_markdown(),
+        encoding="utf-8",
+    )
+    (run_dir / "paper.tex").write_text(
+        "\\documentclass{ctexart}\n"
+        "\\begin{document}\n"
+        "\\section{摘要} 水质评价模型摘要。\n"
+        "\\section{模型建立与求解} 给出模型与求解过程。\n"
+        "\\section{结果分析} 给出结果解释。\n"
+        "\\end{document}\n",
+        encoding="utf-8",
+    )
+    tools = _tools_for(store)
+
+    review = tools["review_submission"].invoke(
+        {
+            "run_id": state.run_id,
+            "paper_draft": {},
+            "experiment_result": {},
+            "artifacts": ["modeling_report.md", "solve.py", "paper.md", "paper.tex"],
+        }
+    )
+
+    paper_gate_path = run_dir / "trace" / "gate_reports" / "paper_gate.json"
+    paper_gate_text = paper_gate_path.read_text(encoding="utf-8")
+    paper_review = (run_dir / "reviews" / "paper_review.md").read_text(encoding="utf-8")
+
+    assert paper_gate_path.exists()
+    assert "缺少论文章节" not in paper_gate_text
+    assert "缺少论文章节" not in paper_review
+    assert not any(
+        "缺少论文章节" in fix
+        for fix in review["quality_report"]["required_fixes"]
+    )
 
 
 def test_review_submission_records_paper_gate_when_latex_is_not_file(tmp_path):

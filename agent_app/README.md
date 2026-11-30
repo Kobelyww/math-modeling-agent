@@ -32,7 +32,7 @@ The old `/solve` commands and `Orchestrator` remain available during migration, 
 
 - **7 个专业智能体**：数据 / 建模 / 编程 / 审码 / 写作 / 评审 / 总控，分工协作 + 因果追溯
 - **默认 Agent Loop + legacy 策略**：协调者动态选择探索 / 建模 / 编程 / 调试 / 写作 / 评审 / 总结，也保留固定工作流
-- **RAG 知识库**：TF-IDF + Embedding 混合检索，支持 PDF/MD/TXT，PDF 图像理解
+- **竞赛知识库**：受治理的 CUMCM + MCM/ICM 来源注册、结构化知识卡、版本化 SQLite/FTS5 索引与可追溯检索；保留旧 TF-IDF + Embedding RAG 兼容层
 - **长短时记忆系统**：STM 两段式 + 3 策略压缩 + LTM LLM 自动索引（scope/importance）+ 复合重排序召回
 - **18 个工具**：Python 安全沙箱、LaTeX 编译、文献检索、数据分析、笔记管理
 - **三界面**：CLI + Streamlit GUI + FastAPI Web（WebSocket 流式 + 健康检查）
@@ -63,7 +63,7 @@ agent_app/
 ├── output/                  # 输出目录（代码执行、LaTeX 编译结果）
 ├── notes/                   # 笔记存储
 ├── data/                    # RAG 索引存储
-├── knowledge_base/          # PDF/MD 论文知识库
+├── knowledge_base/          # 受治理的来源、提取结果、蒸馏卡片与版本化索引
 ├── memory/                  # 长短时记忆系统
 │   ├── short_term.py        # STM：两段式消息总线（compressed_prefix + recent_window）
 │   ├── long_term.py         # LTM：SQLite + FTS5 持久化知识存储
@@ -166,7 +166,7 @@ LLM_PROVIDER=deepseek                      # deepseek 或 mimo
 # DeepSeek
 DEEPSEEK_API_KEY=sk-xxx                    # DeepSeek API Key
 DEEPSEEK_API_BASE=https://api.deepseek.com # DeepSeek API 地址
-DEEPSEEK_MODEL=deepseek-v4-pro             # DeepSeek 模型名称
+DEEPSEEK_MODEL=deepseek-v4-flash           # DeepSeek 模型名称
 
 # Mimo（OpenAI 兼容协议）
 MIMO_API_KEY=sk-xxx                        # Mimo API Key
@@ -175,9 +175,12 @@ MIMO_MODEL=mimo-v2.5-pro
 MIMO_VISION_MODEL=mimo-v2.5                # PDF 图片/表格视觉识别模型
 
 DEEPSEEK_TEMPERATURE=0.3                   # 默认温度（0-1）
-DEEPSEEK_MAX_RETRIES=3                     # 失败重试次数
+DEEPSEEK_MAX_RETRIES=1                     # SDK 失败重试次数，避免单次动作长期占用 worker
 DEEPSEEK_RETRY_DELAY=1.0                   # 重试间隔秒数
 DEEPSEEK_MAX_TOKENS=0                      # 0 表示使用模型默认值
+LLM_REQUEST_TIMEOUT=120                    # 单次请求超时秒数
+MODEL_STRATEGIST_TIMEOUT=600               # 数学规划角色单次模型请求的墙钟超时秒数
+SUBAGENT_TASK_TIMEOUT=1800                 # 子智能体多轮读取、提交与修订的总任务超时秒数
 TOOL_TIMEOUT=30                            # 工具超时秒数
 SANDBOX_MEMORY_MB=512                      # 代码沙箱内存限制
 EMBEDDING_API_KEY=sk-xxx                   # 可选；默认复用当前 provider API Key
@@ -248,7 +251,164 @@ DEEPSEEK_WRITER_MAX_TOKENS=0
 | `search_crossref` | Crossref API | 免费不限流，含 DOI 链接 |
 | `fetch_paper_to_kb` | — | 下载论文 PDF 到知识库 |
 
-## 知识库（RAG）
+## 竞赛论文知识库（RAG）
+
+### Phase A 运维入口
+
+CUMCM 开放知识库的人工许可、30-source 选择、分阶段 worker、事故处理和非生产 Milestone 30 验收流程见 [Phase A 运维手册](../docs/runbooks/cumcm-open-knowledge-pilot-phase-a.md)。离线平台测试通过只表示代码路径可验证，不表示真实 30-source 语料已经获批，也不表示 Milestone 30 已通过。
+
+### 结构化竞赛知识库
+
+新的竞赛知识库把原始来源与可检索知识卡分开，支持：
+
+- CUMCM 与 MCM/ICM 双语语料；
+- 来源哈希、版权/使用状态、用户与项目作用域；
+- 页级 segment 和可解析 source locator；
+- 方法卡、章节模式卡、论文画像和审查卡；
+- SQLite/FTS5 原子版本索引；
+- 按工作流阶段、任务类型、输入条件和用途过滤；
+- 选中/拒绝原因和检索 trace；
+- 历史索引版本固定，保证工作流可复现。
+
+默认目录结构：
+
+```text
+knowledge_base/
+  registry/sources.jsonl
+  registry/cumcm_coverage.json
+  registry/comap_coverage.json
+  raw/<corpus>/<year>/<problem>/<source_id>/
+  extracted/<source_id>/
+  distilled/{paper_profiles,method_cards,section_cards,review_cards}/
+  indexes/versions/<index_version>/
+  indexes/current.json
+  quarantine/
+  traces/discovery/
+  traces/evaluation/
+```
+
+### 来源与版权策略
+
+来源按以下优先级治理，公开可访问不等于允许保存或索引全文：
+
+1. CUMCM 组委会官网 `mcm.edu.cn`：竞赛身份、规则、赛题和获奖元数据的权威来源；
+2. 组委会列出的合作站点中国大学生在线 `dxs.moe.gov.cn`：可发现论文展示元数据，但带有“未经书面许可，请勿转载”等声明的内容默认登记为 `approved_metadata_only`；
+3. 作者或高校仓储：仅在来源清晰且有明确开放获取或本地处理依据时登记为 `approved_full_text`；
+4. 第三方聚合站、网盘和镜像：只提供发现线索，不作为官方来源，也不会自动下载或批准全文；
+5. 用户提供的论文：登记为 `private_user_supplied`，只能在对应 owner/project 作用域中检索。
+
+MCM/ICM 使用同一版权原则：COMAP 官方 results 页面可以作为年份、题号、队号、学校和奖项的权威元数据；Mathmodels 会员区中的 student papers 受会员许可约束，不能因为浏览器可访问就进入共享全文库。COMAP 的 Permissions/Use 页面只授予特定会员在教学场景中以打印形式复制材料，并明确其他使用需要书面许可，因此默认登记为 `approved_metadata_only`。
+
+只有 `approved_full_text` 和作用域匹配的 `private_user_supplied` 能进入全文提取、蒸馏与索引。元数据记录不能作为论文结论的证据。
+
+### CUMCM 官方元数据发现
+
+```bash
+python -m agent_app.knowledge.cli discover-cumcm \
+  --root agent_app/knowledge_base \
+  --max-pages 20 \
+  --max-records 200
+```
+
+该命令只请求中国大学生在线的官方合作站点 JSON 目录，不请求记录中的图片或 PDF URL。完整发现报告写入 `knowledge_base/traces/discovery/`，来源以幂等方式登记到 `registry/sources.jsonl`，年度、题号和版权状态覆盖率写入 `registry/cumcm_coverage.json`。资源 URL 的临时查询参数不会改变语义元数据哈希；官方标题或版权声明的真实变化会写入 `metadata_refreshed` 审计事件。无法从官方旧元数据确定题号的论文保留为 `UNKNOWN`，不会根据题名猜测。这些运行文件默认被 Git 忽略。
+
+### COMAP MCM/ICM 官方元数据发现
+
+```bash
+python -m agent_app.knowledge.cli discover-comap \
+  --root agent_app/knowledge_base \
+  --start-year 2024 \
+  --end-year 2026
+```
+
+该命令只读取 `contest.comap.com` 上固定路径的年度 results HTML，使用标准库 `HTMLParser` 提取 MCM A-C、ICM D-F 的队号、学校、地区、Outstanding/Finalist 和专项奖项。结果 PDF 与 Mathmodels 论文页面只登记 URL，不发起下载。发现报告写入 `traces/discovery/`，覆盖率写入 `registry/comap_coverage.json`。
+
+2026-07-18 的 2024-2026 实测共登记 128 条元数据：MCM 84 条、ICM 44 条，覆盖 18 个题目结果 PDF 引用；119 条 Outstanding、9 条 Finalist，下载文档数为 0。该统计会随 COMAP 官方页面更新而变化。
+
+### 双语检索评估
+
+```bash
+python -m agent_app.knowledge.cli evaluate-bilingual-fixture \
+  --root agent_app/knowledge_base \
+  --fixture-root agent_app/tests/fixtures/competition_knowledge
+```
+
+评估覆盖中文检索英文证据、英文检索中文证据、无匹配诚实返回、题号措辞不影响排序和竞赛写作过滤。报告只保存 case ID、卡片 ID、来源语料、告警和指标，不保存查询正文、prompt 或来源段落。当前 6/6、Top-1 为 1.0 的结果仅针对四篇可再分发合成夹具，用于防止检索契约回归，不代表真实语料上的生产泛化能力。
+
+### PDF 视觉重建
+
+原生 PDF 文本和表格提取优先。遇到空单元格、图片公式、图表或低文本覆盖页时，`PaperExtractionService` 才渲染对应页并调用 Mimo 视觉客户端。视觉响应必须是严格 JSON，包含 Markdown、表格、公式、图形、置信度和警告；表格结构或页级哈希校验失败会阻止发布，低置信度结果保留为 `visual_review_required`。
+
+默认可将 `MIMO_VISION_MODEL` 配置为 `mimo-v2.5-pro`。如果服务端明确返回“当前端点不支持图像输入”的路由错误，客户端仅对该错误回退到 `mimo-v2.5`；其他鉴权、配额、格式或网络错误不会被回退掩盖。
+
+### 证据约束蒸馏
+
+推理模型只能读取已批准全文来源中的有界 segment。候选论文画像、方法卡、章节卡和审查卡先写入 `quarantine/`，随后验证来源 ID、segment locator、内容哈希、允许用途及“实验-结论”关系。任一项目存在过期定位、无证据结论、题目特定数值泛化或长篇原文摘录时，整包不发布；全部通过后才原子写入 `distilled/`。
+
+离线夹具构建与查询示例：
+
+```python
+from pathlib import Path
+
+from agent_app.knowledge import (
+    Corpus,
+    CoverageState,
+    KnowledgeQuery,
+    RetrievalPurpose,
+)
+from agent_app.services.rag_service import RagService
+
+fixture_root = Path("agent_app/tests/fixtures/competition_knowledge")
+service = RagService(
+    index_root=Path("agent_app/data/legacy_rag"),
+    knowledge_root=fixture_root,
+    knowledge_index_root=Path("agent_app/data/competition_knowledge_fixture"),
+    retrieval_trace_root=Path("agent_app/output/knowledge_traces"),
+)
+service.build_knowledge_index("kb_fixture_v1", CoverageState.FIXTURE)
+
+bundle = service.query_bundle(
+    KnowledgeQuery(
+        query_id="rq_prediction_demo",
+        index_version="kb_fixture_v1",
+        workflow_family="cumcm",
+        stage="plan_model",
+        purpose=RetrievalPurpose.METHOD_PLANNING,
+        primary_task_type="prediction",
+        problem_signals=["time_ordered_data", "forecast"],
+        available_inputs=["timestamped_observations", "forecast_horizon"],
+        contest_filter=[Corpus.CUMCM, Corpus.MCM_ICM],
+    )
+)
+
+for item in bundle.items:
+    print(item.item_id, item.score, item.selection_reasons)
+```
+
+将 `KnowledgeQuery.index_version` 固定为某个版本即可复现历史检索；留空时读取 `current.json` 指向的当前版本。没有满足权限、用途、任务类型和输入条件的卡片时，系统返回 `no_valid_knowledge_match`，不会强制返回低质量相似项。
+
+当前实现已具备离线双语合成夹具、受治理的 CUMCM 与 COMAP MCM/ICM 元数据发现、Mimo 页级视觉回退、证据约束蒸馏、双语检索评估和工作流接入。`analyze_problem`、`retrieve_evidence`、`plan_model`、`run_experiment`、章节写作、质量评审与提交打包都会消费阶段限定的结构化检索结果；每个运行固定第一次选中的索引版本，不会在中途漂移到新版本。
+
+运行目录中的知识审计产物包括：
+
+```text
+knowledge/
+  retrieval_manifest.json
+  references/<stage>_<scope>.md
+trace/retrieval/
+  query_<query_id>.json
+  selected_<query_id>.json
+  prompt_context_<stage>_<scope>.json
+package_audit.json
+```
+
+`ModelContract` 和 `ExperimentContract` 记录索引版本、卡片 ID、选择理由、备选方法、验证协议及实验与论文结论的关系。章节写作只收到当前章节允许的蒸馏字段；获奖论文原文和历史数值结果不会被当作当前运行证据。检索到但尚未由当前代码和结果证明已执行的验证协议标为 `not_verified`。无有效匹配时记录 `no_valid_knowledge_match`，工作流从当前题目合同继续推导。
+
+Web/DeepAgent 只有在 `KNOWLEDGE_INDEX_ROOT/current.json` 存在且索引完整性校验通过时才自动启用结构化 RAG；否则保持原有无 RAG 流程。当前仓库的真实 `knowledge_base/` 仍只有受限来源元数据，没有生产全文蒸馏卡片和已发布索引，因此默认不会虚假声明知识库已可用于生产。系统仍不会批量下载受限制或会员专属获奖论文；生产级中英全文覆盖和 embedding 属于后续语料建设阶段。
+
+### 旧 `PaperRAG` 兼容层
+
+现有 `PaperRAG` 继续供旧调用方使用，支持 PDF/MD/TXT 的 TF-IDF 和可选 Embedding 检索。新工作流不应再依赖其纯文本返回值。
 
 ### 构建索引
 
@@ -266,7 +426,7 @@ print(f'已索引 {stats[\"files\"]} 个文件，{stats[\"chunks\"]} 个片段')
 "
 ```
 
-或在 GUI 侧边栏点击「重建 RAG 索引」。
+该命令构建的是旧兼容索引。GUI 中原有「重建 RAG 索引」在迁移完成前也仍指向旧路径。
 
 ### 检索测试
 

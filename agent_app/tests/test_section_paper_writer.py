@@ -22,12 +22,90 @@ class FakeWriterService:
     def generate_markdown(self, role, messages):
         self.roles.append(role)
         if role == "paper_synthesizer":
-            return "# Final Paper\n\nMerged section text."
+            return _writer_synthesized_markdown()
         if role == "latex_synthesizer":
-            return "\\documentclass{article}\n\\begin{document}\nMerged section text.\n\\end{document}\n"
+            return _writer_synthesized_latex()
         if role == "paper_consistency_reviewer":
             return "# Consistency\n\nAll sections cite artifacts."
         return "# Section\n\nUses cited artifacts."
+
+
+class MissingAppendixWriterService(FakeWriterService):
+    def generate_markdown(self, role, messages):
+        self.roles.append(role)
+        if role == "paper_synthesizer":
+            sections = [
+                "摘要",
+                "关键词",
+                "问题重述",
+                "模型假设",
+                "符号说明",
+                "问题分析",
+                "模型建立与求解",
+                "结果分析",
+                "灵敏度",
+                "模型评价",
+                "参考文献",
+            ]
+            return "\n\n".join(
+                f"# {section}\n\n{_writer_section_body(section)}"
+                for section in sections
+            )
+        if role == "latex_synthesizer":
+            return _writer_synthesized_latex()
+        if role == "paper_consistency_reviewer":
+            return "# Consistency\n\nAll sections cite artifacts."
+        return "# Section\n\nUses cited artifacts."
+
+
+def _writer_section_body(section: str) -> str:
+    return (
+        f"WRITER_SYNTHESIZED_FINAL {section} Merged section text. "
+        f"{section} 围绕赛题要求、模型推导、算法执行和结果证据展开，"
+        "并明确说明该部分如何服务于最终论文结论，证据链保留 q1-result-supported。"
+    )
+
+
+def _writer_synthesized_markdown() -> str:
+    sections = [
+        "摘要",
+        "关键词",
+        "问题重述",
+        "模型假设",
+        "符号说明",
+        "问题分析",
+        "模型建立与求解",
+        "结果分析",
+        "灵敏度",
+        "模型评价",
+        "参考文献",
+        "附录",
+    ]
+    return "\n\n".join(
+        f"# {section}\n\n{_writer_section_body(section)}" for section in sections
+    )
+
+
+def _writer_synthesized_latex() -> str:
+    sections = [
+        "摘要",
+        "关键词",
+        "问题重述",
+        "模型假设",
+        "符号说明",
+        "问题分析",
+        "模型建立与求解",
+        "结果分析",
+        "灵敏度",
+        "模型评价",
+        "参考文献",
+        "附录",
+    ]
+    body = "\n".join(
+        f"\\section{{{section}}}\n{_writer_section_body(section)}"
+        for section in sections
+    )
+    return f"\\documentclass{{ctexart}}\n\\begin{{document}}\n{body}\n\\end{{document}}\n"
 
 
 def test_draft_competition_paper_writes_section_artifacts(tmp_path):
@@ -101,7 +179,7 @@ def test_draft_competition_paper_generic_sections_are_user_facing(tmp_path):
     assert paper["paper_section_paths"]
 
 
-def test_draft_competition_paper_with_writer_service_still_writes_generic_claim_artifacts(tmp_path):
+def test_draft_competition_paper_with_writer_service_promotes_writer_output_for_generic_route(tmp_path):
     store = RunStore(output_root=tmp_path)
     state = store.create_run(RunSpec(question="问题1：建立评价模型。"))
     writer = FakeWriterService()
@@ -140,9 +218,11 @@ def test_draft_competition_paper_with_writer_service_still_writes_generic_claim_
     text = (run_dir / "paper.md").read_text(encoding="utf-8")
     latex = (run_dir / "paper.tex").read_text(encoding="utf-8")
 
-    assert "Merged section text" not in text
+    assert "WRITER_SYNTHESIZED_FINAL" in text
+    assert "Merged section text" in text
+    assert "WRITER_SYNTHESIZED_FINAL" in latex
     assert "Claim-Aware Section Context" not in text
-    assert "# q1 结果解释" in text
+    assert "# q1 结果解释" not in text
     assert "q1-result-supported" in text
     assert (run_dir / "paper" / "sections" / "00_abstract.md").exists()
     assert (run_dir / "paper_consistency_report.md").exists()
@@ -155,23 +235,70 @@ def test_draft_competition_paper_with_writer_service_still_writes_generic_claim_
     assert paper["claim_map_path"].endswith("claims/claim_map.json")
     assert paper["claim_gate_report_path"].endswith("claims/claim_gate_report.json")
     assert paper["paper_consistency_report_path"].endswith("paper_consistency_report.md")
+    assert paper["paper_markdown_path"] == str(run_dir / "paper.md")
+    assert paper["paper_tex_path"] == str(run_dir / "paper.tex")
+    assert paper["writer_markdown_path"] == str(run_dir / "paper" / "writer_synthesized.md")
+    assert paper["writer_latex_path"] == str(run_dir / "paper" / "writer_synthesized.tex")
     for section_name in (
         "摘要",
         "关键词",
-        "问题背景",
         "问题重述",
-        "问题分析",
-        "初步假设",
+        "模型假设",
         "符号说明",
-        "q1 模型推导",
-        "q1 算法说明",
-        "q1 结果解释",
-        "灵敏度与稳健性分析",
+        "问题分析",
+        "模型建立与求解",
+        "结果分析",
+        "灵敏度",
         "模型评价",
         "参考文献",
         "附录",
     ):
         assert f"\\section{{{section_name}}}" in latex
+
+
+def test_draft_competition_paper_completes_missing_writer_appendix(tmp_path):
+    store = RunStore(output_root=tmp_path)
+    state = store.create_run(RunSpec(question="问题1：建立评价模型。"))
+    writer = MissingAppendixWriterService()
+    tools = {
+        tool.name: tool
+        for tool in make_competition_tools(
+            run_store=store,
+            generation_service=writer,
+        )
+    }
+
+    problem = tools["analyze_problem"].invoke({"run_id": state.run_id, "question": state.spec.question})
+    plan = tools["plan_model"].invoke(
+        {
+            "run_id": state.run_id,
+            "problem_brief": problem["problem_brief"],
+            "data_audit": {},
+            "evidence_notes": [],
+        }
+    )
+    experiment = tools["run_experiment"].invoke(
+        {"run_id": state.run_id, "modeling_plan": plan["modeling_plan"], "data_files": []}
+    )
+    paper = tools["draft_competition_paper"].invoke(
+        {
+            "run_id": state.run_id,
+            "problem_brief": problem["problem_brief"],
+            "data_audit": {},
+            "modeling_plan": plan["modeling_plan"],
+            "experiment_result": experiment["experiment_result"],
+            "evidence_notes": [],
+        }
+    )
+
+    run_dir = store.run_dir(state.run_id)
+    root_text = (run_dir / "paper.md").read_text(encoding="utf-8")
+    writer_text = (run_dir / "paper" / "writer_synthesized.md").read_text(encoding="utf-8")
+
+    assert "# 附录" in root_text
+    assert "代码入口见 `solve.py`" in root_text
+    assert root_text == writer_text
+    assert paper["writer_markdown_path"] == str(run_dir / "paper" / "writer_synthesized.md")
 
 
 def test_draft_competition_paper_benchmark_does_not_append_internal_section_context(tmp_path):

@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from agent_app.infra.redaction import redact_payload, redact_text
 from agent_app.services.run_trace import RunTraceWriter
 
 
@@ -98,3 +99,16 @@ def test_trace_writer_redacts_common_secret_key_variants(tmp_path):
     assert payload["openai_api_key"] == "[REDACTED]"
     assert payload["nested"][0]["label"] == "visible"
     assert payload["nested"][0]["service-token"] == "[REDACTED]"
+
+
+def test_shared_redaction_handles_nested_values_and_secret_text():
+    assert redact_payload(
+        {
+            "visible": "Bearer secret-token",
+            "nested": [{"client_secret": "secret", "label": "ok"}],
+        }
+    ) == {
+        "visible": "[REDACTED]",
+        "nested": [{"client_secret": "[REDACTED]", "label": "ok"}],
+    }
+    assert redact_text("token sk-secret-value") == "token [REDACTED]"

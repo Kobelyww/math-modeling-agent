@@ -67,6 +67,7 @@ def test_runner_invokes_deepagent_with_standard_messages_payload(tmp_path):
     assert "ingest_inputs" in captured["question"]
     assert captured["data_files"] == []
     assert captured["reference_files"] == []
+    assert not (tmp_path / result.run_id / ".runtime").exists()
 
 
 def test_runner_default_output_root_uses_existing_output_directory_name():

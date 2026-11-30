@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+import json
+import re
 
 from agent_app.domain.serialization import to_json_dict
 from agent_app.services.artifact_service import ArtifactService
@@ -16,7 +18,14 @@ def build_problem_package(
 ) -> dict[str, str]:
     """Persist conservative structured problem artifacts for downstream agents."""
     table_extraction_status = _extraction_status(tables)
-    figure_extraction_status = _extraction_status(figures)
+    supplied_figures = figures
+    if figures is None:
+        figures = _figures_embedded_in_question(question)
+    figure_extraction_status = (
+        "provided"
+        if figures
+        else _extraction_status(supplied_figures)
+    )
     normalized_tables = [
         _normalize_table(table, index)
         for index, table in enumerate(tables or [], start=1)
@@ -123,7 +132,28 @@ def _normalize_figure(figure: dict[str, Any], index: int) -> dict[str, Any]:
     }
     if figure.get("path"):
         normalized["path"] = figure["path"]
+    for field_name in ("topology", "bbox", "unresolved_labels", "warnings"):
+        if field_name in figure:
+            normalized[field_name] = figure[field_name]
     return normalized
+
+
+_FIGURE_EVIDENCE_RE = re.compile(r"^\[视觉图形证据\]\s*(\{.*\})\s*$")
+
+
+def _figures_embedded_in_question(question: str) -> list[dict[str, Any]]:
+    figures: list[dict[str, Any]] = []
+    for line in question.splitlines():
+        match = _FIGURE_EVIDENCE_RE.match(line.strip())
+        if not match:
+            continue
+        try:
+            payload = json.loads(match.group(1))
+        except json.JSONDecodeError:
+            continue
+        if isinstance(payload, dict):
+            figures.append(payload)
+    return figures
 
 
 def _build_source_entries(
