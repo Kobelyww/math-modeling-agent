@@ -101,6 +101,7 @@ ORCHESTRATOR_HELP = f"""
   /stream         - 流式输出模式（实时 token 级输出）
   /chat           - 切换到单智能体对话模式
   /memory         - 查看记忆系统统计（STM/LTM/压缩）
+  /recall <查询>  - 检索长期记忆积累的知识
   /runs           - 查看运行台账历史（可复现追溯）
   /compress       - 强制触发上下文压缩
   /skills         - 列出可用技能（渐进式披露）
@@ -342,6 +343,14 @@ class CLI:
                 print(f"\n短期记忆：{stats['stm_messages']} 条消息，{stats['stm_tokens']} tokens")
                 print(f"压缩前缀：{'有' if stats.get('stm_has_compressed_prefix') else '无'}，压缩次数：{stats['compressions']}")
                 print(f"长期记忆：{stats['ltm_total']} 条知识，{stats['ltm_by_type']}")
+                continue
+            if raw.lower().startswith("/recall"):
+                query = raw.split(maxsplit=1)[1].strip() if len(raw) > 7 else ""
+                if not query:
+                    print("请提供查询，例如：/recall 交通流预测模型")
+                    continue
+                hits = self.memory_manager.recall(query, top_k=5)
+                print(f"\n长期记忆召回「{query}」：\n{hits if hits else '（无相关知识）'}")
                 continue
             if raw.lower() == "/runs":
                 from .ledger import read_runs
