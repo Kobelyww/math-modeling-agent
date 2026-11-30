@@ -101,6 +101,7 @@ ORCHESTRATOR_HELP = f"""
   /stream         - 流式输出模式（实时 token 级输出）
   /chat           - 切换到单智能体对话模式
   /memory         - 查看记忆系统统计（STM/LTM/压缩）
+  /runs           - 查看运行台账历史（可复现追溯）
   /compress       - 强制触发上下文压缩
   /skills         - 列出可用技能（渐进式披露）
   /subagent       - 列出可用子智能体类型
@@ -341,6 +342,18 @@ class CLI:
                 print(f"\n短期记忆：{stats['stm_messages']} 条消息，{stats['stm_tokens']} tokens")
                 print(f"压缩前缀：{'有' if stats.get('stm_has_compressed_prefix') else '无'}，压缩次数：{stats['compressions']}")
                 print(f"长期记忆：{stats['ltm_total']} 条知识，{stats['ltm_by_type']}")
+                continue
+            if raw.lower() == "/runs":
+                from .ledger import read_runs
+                runs = read_runs(APP_ROOT / "output")
+                if not runs:
+                    print("暂无运行记录。")
+                    continue
+                print(f"\n运行台账（共 {len(runs)} 次，最近 10 次）：")
+                for r in runs[-10:]:
+                    flag = "⚠" if r.get("has_errors") else "✅"
+                    print(f"  {flag} {r.get('timestamp', '?')}  {r.get('question', '')[:40]}"
+                          f"  tokens={r.get('total_tokens', 0)}  ${r.get('estimated_cost_usd', 0):.4f}")
                 continue
             if raw.lower() == "/compress":
                 result = self.memory_manager.force_compress()
