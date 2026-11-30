@@ -1,1 +1,1 @@
-print('offline demo')
+print(1)

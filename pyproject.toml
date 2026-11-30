@@ -21,9 +21,17 @@ dependencies = [
 memory = [
     "redis[hiredis]",
 ]
+web = [
+    "fastapi",
+    "uvicorn",
+]
 test = [
     "pytest",
+    "httpx",
 ]
 dev = [
     "pytest",
+    "httpx",
+    "fastapi",
+    "uvicorn",
 ]

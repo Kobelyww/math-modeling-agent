@@ -1,0 +1,1 @@
+"""精简 Web 界面（FastAPI + SSE）。"""

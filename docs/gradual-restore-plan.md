@@ -50,7 +50,7 @@
 |------|------|------|--------|
 | 假设/想法生成 | 新写 `generate_hypotheses` + `/hypotheses` CLI | 开放科研的核心难点 | ✅ 已加，离线测试 |
 | 自我评审迭代 | 现有 `solve_with_review`（建模+评审循环），已离线验证 | 论文/实验自动改进 | ✅ 已有，离线测试通过 |
-| 人在环 steering | 取回 `web/` 精简版 | 关键节点人把关 | SSE 流式 + 审批中断单测 |
+| 人在环 steering | 新写精简 `web/app.py`（FastAPI+SSE，不耦合 native） | Web 流式求解 + 台账查看 | ✅ 已加，3 测试；审批中断待补 |
 
 ## 取回机制
 

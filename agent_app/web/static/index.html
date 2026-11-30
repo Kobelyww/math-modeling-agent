@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>数模多智能体协作系统</title>
+  <style>
+    body { font-family: -apple-system, "PingFang SC", sans-serif; max-width: 860px;
+           margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1 { font-size: 1.4rem; }
+    textarea { width: 100%; height: 7rem; font-size: 1rem; padding: .5rem; }
+    button { padding: .5rem 1.2rem; font-size: 1rem; margin-top: .5rem; cursor: pointer; }
+    #out { white-space: pre-wrap; background: #f6f6f6; padding: 1rem; border-radius: 6px;
+           margin-top: 1rem; min-height: 3rem; font-family: ui-monospace, monospace; font-size: .9rem; }
+    .stage { color: #06c; font-weight: bold; }
+    #runs { margin-top: 1.5rem; font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <h1>数模多智能体协作系统（精简核心）</h1>
+  <p>输入赛题，多 Agent 协作求解并流式产出。需后端配置 DEEPSEEK_API_KEY。</p>
+  <textarea id="q" placeholder="例如：建立城市共享单车调度优化模型……"></textarea>
+  <br>
+  <button id="go">求解</button>
+  <button id="runsBtn">查看运行台账</button>
+  <div id="out"></div>
+  <div id="runs"></div>
+  <script>
+    const out = document.getElementById('out');
+    document.getElementById('go').onclick = async () => {
+      const question = document.getElementById('q').value.trim();
+      if (!question) return;
+      out.textContent = '';
+      const resp = await fetch('/api/solve', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({question})
+      });
+      const reader = resp.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      while (true) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, {stream: true});
+        const lines = buf.split('\n\n'); buf = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const ev = JSON.parse(line.slice(6));
+          if (ev.token) out.textContent += ev.token;
+          else if (ev.done) out.textContent += `\n\n[完成] tokens=${ev.tokens} cost=$${ev.cost_usd} errors=${JSON.stringify(ev.errors)}`;
+          else if (ev.error) out.textContent += `\n[错误] ${ev.error}`;
+        }
+      }
+    };
+    document.getElementById('runsBtn').onclick = async () => {
+      const r = await (await fetch('/api/runs')).json();
+      document.getElementById('runs').textContent =
+        '运行台账：\n' + r.runs.map(x => `${x.timestamp}  ${x.question}  tokens=${x.total_tokens}`).join('\n');
+    };
+  </script>
+</body>
+</html>
