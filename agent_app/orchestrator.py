@@ -589,6 +589,14 @@ class Orchestrator:
         (out / "workflow_result.json").write_text(
             json.dumps(jsonable_result, ensure_ascii=False, indent=2), encoding="utf-8")
         lines.append("✅ workflow_result.json")
+
+        # ── 6. Run ledger (reproducibility) ────────────────────────
+        try:
+            from .ledger import record_run
+            record_run(result, out)
+            lines.append("✅ runs.jsonl (运行台账)")
+        except Exception as exc:
+            lines.append(f"⚠ 台账记录失败: {exc}")
         lines.append("═" * 50)
 
         build_log = "\n".join(lines)

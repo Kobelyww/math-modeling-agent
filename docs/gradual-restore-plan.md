@@ -30,7 +30,7 @@
 | 真实端到端验证 | 现有主链 | 确认 LLM 驱动真能出论文 | 一道真题产出 modeling_report/solve.py/paper.tex |
 | 数据分析工具 | 新写 `data_quality`（旧 `tools/data.py` 是 native 栈 re-export，弃用） | 赛题 CSV 缺失/重复/异常 profiling | ✅ 已加，3 单测 |
 | 论文质量打磨 | 现有 writer + skills | 摘要/结构/符号规范 | 论文结构检查 |
-| 实验结果可复现 | 摘录 `runtime/experiment_ledger` 思路 | 代码+结果可追溯 | 运行台账落盘单测 |
+| 实验结果可复现 | 新写精简 `ledger.py`（弃旧 runtime 重型台账） | 每次求解摘要追加 runs.jsonl | ✅ 已加，2 单测 |
 
 ### 阶段 B — 增强科研能力（封闭题里练科研动作）
 
