@@ -279,6 +279,7 @@ class Orchestrator:
                            latex_template, latex_compile, latex_render_math,
                            calculator, current_time, save_note, read_note, list_notes,
                            nature_viz_template, model_reference, writing_rules,
+                           check_paper_structure,
                            search_arxiv, search_semantic_scholar, search_crossref,
                            fetch_paper_to_kb)
         from .exploration import (read_file, search_files, search_content,
@@ -296,6 +297,7 @@ class Orchestrator:
             "save_note": save_note, "read_note": read_note, "list_notes": list_notes,
             "nature_viz_template": nature_viz_template,
             "model_reference": model_reference, "writing_rules": writing_rules,
+            "check_paper_structure": check_paper_structure,
             "search_arxiv": search_arxiv, "search_semantic_scholar": search_semantic_scholar,
             "search_crossref": search_crossref, "fetch_paper_to_kb": fetch_paper_to_kb,
             "read_file": read_file, "search_files": search_files,
@@ -312,9 +314,9 @@ class Orchestrator:
             "modeler": [write_file, save_note, spawn_subagent, web_search, search_arxiv, model_reference, writing_rules, read_file, search_content],
             "programmer": [write_file, save_note, python_exec, spawn_subagent, read_file, search_files, search_content, read_csv_info, data_quality, pip_install],
             "code_debugger": [write_file, save_note, python_exec, read_file, search_content, spawn_subagent],
-            "writer": [write_file, save_note, latex_template, latex_compile, spawn_subagent, web_search, read_note, writing_rules, read_file, list_directory],
+            "writer": [write_file, save_note, latex_template, latex_compile, spawn_subagent, web_search, read_note, writing_rules, check_paper_structure, read_file, list_directory],
             "synthesizer": [write_file, save_note, spawn_subagent, web_search, search_files, search_content, read_file, list_directory, web_fetch],
-            "reviewer": [write_file, save_note, read_file, search_content, web_search],
+            "reviewer": [write_file, save_note, read_file, search_content, web_search, check_paper_structure],
             "planner": [write_file, save_note, spawn_subagent, web_search, model_reference, writing_rules, search_files, search_content, read_file],
             "data_engineer": [write_file, save_note, read_csv_info, data_quality, search_files, read_file, python_exec],
         }

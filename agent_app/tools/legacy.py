@@ -486,6 +486,50 @@ def data_quality(filepath: str) -> str:
         return f"Failed to profile CSV: {exc}"
 
 
+@tool
+def check_paper_structure(latex: str) -> str:
+    """Check a LaTeX competition paper for required MCM/ICM sections and basic
+    quality signals. Returns a report listing present/missing sections, abstract
+    presence, reference count, and approximate word count. Use before submission
+    to catch structural gaps."""
+    import re
+
+    text = latex or ""
+    lower = text.lower()
+    sections = {
+        "摘要/Abstract": r"\\begin\{abstract\}|摘要|\\section\*?\{abstract\}",
+        "问题重述/Restatement": r"restatement|问题重述|problem\s+analysis|问题背景",
+        "假设/Assumptions": r"assumption|假设",
+        "模型/Model": r"\\section\*?\{.*model|模型建立|model\s+(establishment|construction|formulation)",
+        "求解/Results": r"result|求解|solution|实验|experiment",
+        "敏感性/Sensitivity": r"sensitiv|敏感性|稳健|robust",
+        "参考文献/References": r"\\begin\{thebibliography\}|\\bibliography|references|参考文献",
+    }
+    present, missing = [], []
+    for name, pat in sections.items():
+        if re.search(pat, lower):
+            present.append(name)
+        else:
+            missing.append(name)
+
+    refs = len(re.findall(r"\\bibitem", text))
+    words = len(re.findall(r"[A-Za-z]+|[\u4e00-\u9fff]", text))
+    has_abstract = bool(re.search(r"\\begin\{abstract\}|摘要", lower))
+
+    lines = [
+        f"字数（约）: {words}",
+        f"摘要: {'有' if has_abstract else '缺失'}",
+        f"参考文献条目: {refs}",
+        f"必备章节 present: {', '.join(present) if present else '无'}",
+        f"缺失章节: {', '.join(missing) if missing else '无'}",
+    ]
+    if missing:
+        lines.append(f"⚠ 建议补全 {len(missing)} 个缺失章节后再提交。")
+    else:
+        lines.append("✅ 结构完整。")
+    return "\n".join(lines)
+
+
 TOOLS = [
     calculator,
     current_time,
@@ -507,6 +551,7 @@ TOOLS = [
     nature_viz_template,
     model_reference,
     writing_rules,
+    check_paper_structure,
 ]
 
 TOOLS_FULL = TOOLS + EXPLORATION_TOOLS + [spawn_subagent]
